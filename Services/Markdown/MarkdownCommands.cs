@@ -1,0 +1,513 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
+
+namespace FlashNotes.Services.Markdown;
+
+/// <summary>Block types for the slash menu and the keyboard shortcuts.</summary>
+public enum MdBlockCommand
+{
+    Paragraph,
+    Heading1,
+    Heading2,
+    Heading3,
+    Bullet,
+    Numbered,
+    Task,
+    Quote,
+    CodeBlock,
+    Rule,
+}
+
+/// <summary>
+/// Editing commands like in Bear/Notion: Enter continues lists, Tab indents list items,
+/// Ctrl+B/I/… wraps the selection in Markdown, Ctrl+Enter checks off checklist items.
+/// All commands work directly on the Markdown text – every action is one undo step.
+/// Returning <c>false</c> means: not responsible, the editor should use its default behavior.
+/// </summary>
+public static partial class MarkdownCommands
+{
+    [GeneratedRegex(@"^(?:#{1,6}[ \t]+|>[ \t]?|[ \t]*[-*+][ \t]\[[ xX]\](?:[ \t]|$)|[ \t]*[-*+][ \t]|[ \t]*\d{1,9}[.)][ \t])", RegexOptions.CultureInvariant)]
+    private static partial Regex BlockPrefixRx();
+
+    /// <summary>Enter in a list item or quote: start the next item or end the list.</summary>
+    public static bool ContinueBlock(TextArea area)
+    {
+        if (!area.Selection.IsEmpty)
+            return false;
+
+        var document = area.Document;
+        var caret = area.Caret.Offset;
+        var line = document.GetLineByOffset(caret);
+        var md = MarkdownSyntax.ParseLine(document, line);
+
+        if (!md.IsList && md.Block != MdBlock.Quote)
+            return false;
+
+        var contentStart = line.Offset + md.ContentStart;
+        if (caret < contentStart)
+            return false;
+
+        var text = document.GetText(line);
+
+        // Empty item + Enter ends the list (when indented: one level back first) – like in Notion.
+        if (string.IsNullOrWhiteSpace(text[md.ContentStart..]))
+        {
+            if (md.Indent > 0)
+                return Indent(area, outdent: true);
+
+            document.Replace(line.Offset, line.Length, string.Empty);
+            return true;
+        }
+
+        var prefix = text[..md.MarkerStart] + NextMarker(md, text);
+        var newline = TextUtilities.GetNewLineFromDocument(document, line.LineNumber);
+
+        using (document.RunUpdate())
+        {
+            document.Insert(caret, newline + prefix);
+            area.Caret.Offset = caret + newline.Length + prefix.Length;
+
+            // An item inserted in the middle pushes the following numbers up by one.
+            if (md.Block == MdBlock.Ordered)
+                RenumberOrderedList(document, line);
+        }
+
+        area.Caret.BringCaretToView();
+        return true;
+    }
+
+    private static string NextMarker(MdLine md, string lineText) => md.Block switch
+    {
+        MdBlock.Task => lineText[md.MarkerStart] + " [ ] ",
+        MdBlock.Ordered => (md.OrderedNumber + 1).ToString(CultureInfo.InvariantCulture) + md.OrderedDelimiter + " ",
+        MdBlock.Quote => "> ",
+        _ => lineText[md.MarkerStart] + " ",
+    };
+
+    /// <summary>
+    /// Numbers all ordered items of the list containing <paramref name="anyLine"/> consecutively,
+    /// per nesting level: a nested list starts at 1 (displayed as "1.1", see
+    /// <see cref="MarkdownSyntax.OrderedPath"/>), a top-level list keeps its first number
+    /// (lists may deliberately start at 5). A bullet or checklist item on the same level ends
+    /// a numbered run – the next numbered item starts over.
+    /// </summary>
+    private static void RenumberOrderedList(TextDocument document, DocumentLine anyLine)
+    {
+        var first = anyLine;
+        while (first.PreviousLine is { } previous && MarkdownSyntax.ParseLine(document, previous).IsList)
+            first = previous;
+
+        // Open levels from the outside in: indentation and the last number used on that level.
+        var levels = new List<(int Indent, long Number)>();
+
+        for (var line = first; line is not null; line = line.NextLine)
+        {
+            var md = MarkdownSyntax.ParseLine(document, line);
+            if (!md.IsList)
+                break;
+
+            while (levels.Count > 0 && levels[^1].Indent > md.Indent)
+                levels.RemoveAt(levels.Count - 1);
+
+            var continuesLevel = levels.Count > 0 && levels[^1].Indent == md.Indent;
+
+            if (md.Block != MdBlock.Ordered)
+            {
+                if (continuesLevel)
+                    levels.RemoveAt(levels.Count - 1);
+                continue;
+            }
+
+            var number = continuesLevel ? levels[^1].Number + 1
+                : md.Indent == 0 ? md.OrderedNumber
+                : 1;
+
+            if (continuesLevel)
+                levels[^1] = (md.Indent, number);
+            else
+                levels.Add((md.Indent, number));
+
+            if (number != md.OrderedNumber)
+                document.Replace(line.Offset + md.MarkerStart, md.OrderedDigits, number.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    /// <summary>Tab / Shift+Tab on a list item: indent or outdent by one level.</summary>
+    public static bool Indent(TextArea area, bool outdent)
+    {
+        var document = area.Document;
+        var selection = area.Selection;
+        var startLine = document.GetLineByOffset(selection.IsEmpty ? area.Caret.Offset : selection.SurroundingSegment.Offset);
+        var endLine = document.GetLineByOffset(selection.IsEmpty ? area.Caret.Offset : selection.SurroundingSegment.EndOffset);
+
+        if (!MarkdownSyntax.ParseLine(document, startLine).IsList)
+            return false;
+
+        using (document.RunUpdate())
+        {
+            for (var line = startLine; line is not null; line = line.NextLine)
+            {
+                var md = MarkdownSyntax.ParseLine(document, line);
+                if (md.IsList)
+                {
+                    var step = md.Block == MdBlock.Ordered ? 3 : 2;
+                    if (!outdent)
+                    {
+                        document.Insert(line.Offset, new string(' ', step));
+                    }
+                    else
+                    {
+                        var text = document.GetText(line);
+                        var remove = text.StartsWith('\t') ? 1 : Math.Min(step, md.Indent);
+                        if (remove > 0)
+                            document.Remove(line.Offset, remove);
+                    }
+                }
+
+                if (line == endLine)
+                    break;
+            }
+
+            // Tab on "2." turns it into the first item of a nested list ("1.1"), the items
+            // after it move up ("3." becomes "2."); Shift+Tab does the reverse.
+            RenumberOrderedList(document, startLine);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Wraps the selection in <paramref name="open"/>/<paramref name="close"/> (Ctrl+B, Ctrl+I, …)
+    /// or removes them if the selection is already formatted that way. Without <paramref name="close"/>
+    /// the closing marker is the same as the opening one (<c>**</c>), otherwise e.g. <c>=={rot}</c>/<c>==</c>.
+    /// Without a selection the word under the caret is formatted; if the caret isn't inside a
+    /// word, an empty pair is inserted with the caret in the middle.
+    /// </summary>
+    public static void ToggleWrap(TextArea area, string open, string? close = null)
+    {
+        close ??= open;
+        var document = area.Document;
+        var (start, end) = SelectionOrWord(area);
+        var o = open.Length;
+        var c = close.Length;
+
+        using (document.RunUpdate())
+        {
+            if (start == end)
+            {
+                document.Insert(start, open + close);
+                area.Caret.Offset = start + o;
+                return;
+            }
+
+            var wrappedOutside = start >= o && end + c <= document.TextLength
+                                 && document.GetText(start - o, o) == open
+                                 && document.GetText(end, c) == close;
+
+            var inner = document.GetText(start, end - start);
+            var wrappedInside = inner.Length >= o + c && inner.StartsWith(open) && inner.EndsWith(close);
+
+            if (wrappedOutside)
+            {
+                document.Remove(end, c);
+                document.Remove(start - o, o);
+                Select(area, start - o, end - o);
+            }
+            else if (wrappedInside)
+            {
+                document.Remove(end - c, c);
+                document.Remove(start, o);
+                Select(area, start, end - o - c);
+            }
+            else
+            {
+                document.Insert(end, close);
+                document.Insert(start, open);
+                Select(area, start + o, end + o);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Right-click menu: highlight the selection in a color. If it is already inside a
+    /// highlight, only the color changes; the same color again – or <c>null</c> – removes
+    /// the highlight.
+    /// </summary>
+    public static void SetHighlight(TextArea area, MdColor? color)
+    {
+        var document = area.Document;
+        var (start, end) = SelectionOrWord(area);
+
+        using (document.RunUpdate())
+        {
+            if (FindHighlight(document, start, end) is { } existing)
+            {
+                var (openStart, openLength, contentStart, contentLength, current) = existing;
+                var closeStart = contentStart + contentLength;
+
+                if (color is null || color == current)
+                {
+                    document.Remove(closeStart, MarkdownSyntax.HighlightClose.Length);
+                    document.Remove(openStart, openLength);
+                    Select(area, openStart, openStart + contentLength);
+                }
+                else
+                {
+                    var open = MarkdownSyntax.HighlightOpen(color.Value);
+                    document.Replace(openStart, openLength, open);
+                    Select(area, openStart + open.Length, openStart + open.Length + contentLength);
+                }
+
+                return;
+            }
+
+            if (color is not null)
+                ToggleWrap(area, MarkdownSyntax.HighlightOpen(color.Value), MarkdownSyntax.HighlightClose);
+        }
+    }
+
+    /// <summary>Highlight containing <paramref name="start"/>..<paramref name="end"/> (the markers may be part of the selection).</summary>
+    private static (int OpenStart, int OpenLength, int ContentStart, int ContentLength, MdColor Color)? FindHighlight(TextDocument document, int start, int end)
+    {
+        var line = document.GetLineByOffset(start);
+        if (end > line.EndOffset)
+            return null;
+
+        var md = MarkdownSyntax.ParseLine(document, line);
+        foreach (var span in md.Spans)
+        {
+            if (!span.Style.HasFlag(MdStyle.Highlight))
+                continue;
+
+            var open = md.HiddenMarkers.FindLast(m => m.Start + m.Length == span.Start);
+            var spanStart = line.Offset + open.Start;
+            var spanEnd = line.Offset + span.Start + span.Length + MarkdownSyntax.HighlightClose.Length;
+
+            if (start >= spanStart && end <= spanEnd)
+                return (spanStart, open.Length, line.Offset + span.Start, span.Length, span.Color);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Inline formats covering the whole selection (or the caret position) – for the active
+    /// buttons in the right-click menu. <c>Highlight</c> is <c>null</c> if nothing is highlighted.
+    /// </summary>
+    public static (MdStyle Styles, MdColor? Highlight) StylesAt(TextArea area)
+    {
+        var document = area.Document;
+        var (start, end) = SelectionOrWord(area);
+        var line = document.GetLineByOffset(start);
+        if (end > line.EndOffset)
+            return (MdStyle.None, null);
+
+        var md = MarkdownSyntax.ParseLine(document, line);
+        var from = start - line.Offset;
+        var to = end - line.Offset;
+        var styles = MdStyle.None;
+        MdColor? highlight = null;
+
+        foreach (var span in md.Spans)
+        {
+            if (span.Style == MdStyle.Marker || from < span.Start || to > span.Start + span.Length)
+                continue;
+
+            styles |= span.Style;
+            if (span.Style.HasFlag(MdStyle.Highlight))
+                highlight = span.Color;
+        }
+
+        return (styles, highlight);
+    }
+
+    /// <summary>Ctrl+K: turn the selection into a link; the caret lands where something is still missing.</summary>
+    public static void InsertLink(TextArea area)
+    {
+        var document = area.Document;
+        var (start, end) = SelectionOrWord(area);
+        var selected = document.GetText(start, end - start);
+
+        if (selected.Length == 0)
+        {
+            document.Insert(start, "[]()");
+            area.Caret.Offset = start + 1;
+        }
+        else if (selected.StartsWith("http", StringComparison.OrdinalIgnoreCase) || selected.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+        {
+            document.Replace(start, end - start, $"[]({selected})");
+            area.Caret.Offset = start + 1;
+        }
+        else
+        {
+            document.Replace(start, end - start, $"[{selected}]()");
+            area.Caret.Offset = start + selected.Length + 3;
+        }
+
+        area.ClearSelection();
+    }
+
+    /// <summary>
+    /// Writes <paramref name="text"/> at the caret (replaces a selection) – with a space in front
+    /// if it would otherwise stick to the preceding word. E.g. the stopwatch's "⏱ 12:34".
+    /// </summary>
+    public static void InsertAtCaret(TextArea area, string text)
+    {
+        if (!area.Selection.IsEmpty)
+        {
+            area.Selection.ReplaceSelectionWithText(text);
+            return;
+        }
+
+        var document = area.Document;
+        var offset = area.Caret.Offset;
+        if (offset > 0 && !char.IsWhiteSpace(document.GetCharAt(offset - 1)))
+            text = " " + text;
+
+        document.Insert(offset, text);
+    }
+
+    /// <summary>Ctrl+Enter: check off a checklist item – or turn the line into a checklist item first.</summary>
+    public static void ToggleTask(TextArea area)
+    {
+        var document = area.Document;
+        var line = document.GetLineByOffset(area.Caret.Offset);
+        var md = MarkdownSyntax.ParseLine(document, line);
+
+        if (md.Block == MdBlock.Task)
+        {
+            document.Replace(line.Offset + md.TaskStateOffset, 1, md.TaskDone ? " " : "x");
+            return;
+        }
+
+        SetBlock(area, MdBlockCommand.Task);
+    }
+
+    /// <summary>Ctrl+1/2/3: set a heading; the same level again turns it back into text.</summary>
+    public static void ToggleHeading(TextArea area, int level)
+    {
+        var document = area.Document;
+        var md = MarkdownSyntax.ParseLine(document, document.GetLineByOffset(area.Caret.Offset));
+
+        var target = md.Block == MdBlock.Heading && md.HeadingLevel == level
+            ? MdBlockCommand.Paragraph
+            : MdBlockCommand.Heading1 + (level - 1);
+
+        SetBlock(area, target);
+    }
+
+    /// <summary>
+    /// Turns the caret line into a block of type <paramref name="kind"/>, replacing an existing
+    /// block marker. <paramref name="removeFrom"/>/<paramref name="removeLength"/> additionally
+    /// remove text (the typed <c>/command</c> input of the slash menu).
+    /// </summary>
+    public static void SetBlock(TextArea area, MdBlockCommand kind, int removeFrom = -1, int removeLength = 0)
+    {
+        var document = area.Document;
+
+        using (document.RunUpdate())
+        {
+            if (removeFrom >= 0 && removeLength > 0)
+                document.Remove(removeFrom, removeLength);
+
+            var line = document.GetLineByOffset(Math.Max(0, removeFrom >= 0 ? removeFrom : area.Caret.Offset));
+            var text = document.GetText(line);
+            var existing = BlockPrefixRx().Match(text);
+
+            // List indentation is kept so nested items stay nested.
+            var indent = existing.Success ? existing.Value[..(existing.Value.Length - existing.Value.TrimStart(' ', '\t').Length)] : string.Empty;
+            if (kind is not (MdBlockCommand.Bullet or MdBlockCommand.Numbered or MdBlockCommand.Task))
+                indent = string.Empty;
+
+            var prefixLength = existing.Success ? existing.Length : 0;
+            var newline = TextUtilities.GetNewLineFromDocument(document, line.LineNumber);
+
+            switch (kind)
+            {
+                case MdBlockCommand.CodeBlock:
+                {
+                    var content = text[prefixLength..];
+                    var block = "```" + newline + content + newline + "```";
+                    document.Replace(line.Offset, line.Length, block);
+                    area.Caret.Offset = line.Offset + 3 + newline.Length + content.Length;
+                    return;
+                }
+
+                case MdBlockCommand.Rule:
+                {
+                    var content = text[prefixLength..];
+                    var replacement = content.Trim().Length == 0 ? "---" + newline : content + newline + "---" + newline;
+                    document.Replace(line.Offset, line.Length, replacement);
+                    area.Caret.Offset = line.Offset + replacement.Length;
+                    return;
+                }
+            }
+
+            var prefix = kind switch
+            {
+                MdBlockCommand.Heading1 => "# ",
+                MdBlockCommand.Heading2 => "## ",
+                MdBlockCommand.Heading3 => "### ",
+                MdBlockCommand.Bullet => "- ",
+                MdBlockCommand.Numbered => "1. ",
+                MdBlockCommand.Task => "- [ ] ",
+                MdBlockCommand.Quote => "> ",
+                _ => string.Empty,
+            };
+
+            var caretInContent = Math.Max(0, area.Caret.Offset - (line.Offset + prefixLength));
+            document.Replace(line.Offset, prefixLength, indent + prefix);
+            area.Caret.Offset = Math.Min(line.Offset + indent.Length + prefix.Length + caretInContent, line.EndOffset);
+
+            // "1." in the middle of a numbered list continues the count instead.
+            if (kind == MdBlockCommand.Numbered)
+                RenumberOrderedList(document, line);
+        }
+    }
+
+    private static (int Start, int End) SelectionOrWord(TextArea area)
+    {
+        var document = area.Document;
+
+        if (!area.Selection.IsEmpty)
+        {
+            var segment = area.Selection.SurroundingSegment;
+            var start = segment.Offset;
+            var end = segment.EndOffset;
+
+            // Double-click often selects the trailing space too – "**word **" wouldn't be bold.
+            while (end > start && char.IsWhiteSpace(document.GetCharAt(end - 1)))
+                end--;
+            while (start < end && char.IsWhiteSpace(document.GetCharAt(start)))
+                start++;
+
+            return (start, end);
+        }
+
+        var caret = area.Caret.Offset;
+        var wordStart = caret;
+        var wordEnd = caret;
+
+        while (wordStart > 0 && char.IsLetterOrDigit(document.GetCharAt(wordStart - 1)))
+            wordStart--;
+        while (wordEnd < document.TextLength && char.IsLetterOrDigit(document.GetCharAt(wordEnd)))
+            wordEnd++;
+
+        // A caret at the word boundary (e.g. right after typing) doesn't count as "in the word":
+        // then an empty pair should be inserted to keep typing in.
+        if (wordStart == caret || wordEnd == caret)
+            return (caret, caret);
+
+        return (wordStart, wordEnd);
+    }
+
+    private static void Select(TextArea area, int start, int end)
+    {
+        area.Selection = Selection.Create(area, start, end);
+        area.Caret.Offset = end;
+    }
+}

@@ -1,0 +1,71 @@
+<views:HeaderMenuView xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:vm="using:FlashNotes.ViewModels"
+                      xmlns:views="using:FlashNotes.Views"
+                      xmlns:l="using:FlashNotes.Services.Localization"
+                      x:Class="FlashNotes.Views.ReminderView"
+                      x:DataType="vm:ReminderViewModel">
+
+    <!-- Bell in the header for the open note: outline = no reminder, filled plus time = set. -->
+    <Button x:Name="MenuButton" Classes="headerButton headerPill"
+            Classes.active="{Binding Note.HasReminder, FallbackValue=False}"
+            ToolTip.Tip="{Binding Note.ReminderTip, FallbackValue=''}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="headerIcon" Data="{StaticResource Icon.BellOutline}"
+                  IsVisible="{Binding !Note.HasReminder, FallbackValue=True}" />
+            <Path Classes="headerIcon" Data="{StaticResource Icon.Bell}"
+                  IsVisible="{Binding Note.HasReminder, FallbackValue=False}" />
+            <TextBlock Classes="pillText" Text="{Binding Note.ReminderShortText, FallbackValue=''}"
+                       IsVisible="{Binding Note.HasReminder, FallbackValue=False}" />
+        </StackPanel>
+
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="headerMenu">
+                <Border Classes="slashMenu headerMenu">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="menuCaption" Text="{l:Tr Reminder.Title}" Margin="6,2,0,4" />
+
+                        <!-- Only when a reminder is set: when, plus "Remove". -->
+                        <Border Classes="reminderCurrent" IsVisible="{Binding Note.HasReminder, FallbackValue=False}">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Path Classes="menuIcon" Data="{StaticResource Icon.Bell}" />
+                                <TextBlock Grid.Column="1" Classes="slashLabel" FontWeight="SemiBold" Margin="8,0"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{Binding Note.ReminderText, FallbackValue=''}" />
+                                <Button Grid.Column="2" Classes="menuItem compact" Command="{Binding ClearCommand}">
+                                    <TextBlock Classes="slashHint" Margin="0" Text="{l:Tr Reminder.Clear}" />
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Presets}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReminderPreset">
+                                    <Button Classes="menuItem"
+                                            Command="{Binding $parent[ItemsControl].((vm:ReminderViewModel)DataContext).ChooseCommand}"
+                                            CommandParameter="{Binding}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Classes="slashLabel" Text="{Binding Label}" />
+                                            <TextBlock Grid.Column="1" Classes="slashHint" Text="{Binding Hint}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Classes="menuDivider" />
+
+                        <TextBox x:Name="CustomInput" Classes="menuInput"
+                                 Watermark="{l:Tr Reminder.Custom}"
+                                 Text="{Binding CustomText}">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding ApplyCustomCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <TextBlock Classes="menuCaption" Margin="6,5,4,2" TextWrapping="Wrap" Text="{Binding CustomHint}" />
+                    </StackPanel>
+                </Border>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</views:HeaderMenuView>

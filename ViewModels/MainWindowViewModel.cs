@@ -1,0 +1,246 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Linq;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FlashNotes.Models;
+using FlashNotes.Services;
+using FlashNotes.Services.Localization;
+
+namespace FlashNotes.ViewModels;
+
+/// <summary>The main window: notes as tabs, status line, help – for settings see <see cref="Settings"/>.</summary>
+public sealed partial class MainWindowViewModel : ObservableObject
+{
+    private readonly NoteStore store;
+    private readonly SettingsStore settingsStore;
+
+    /// <summary>Active hotkey for the footer; <c>null</c> until one is registered.</summary>
+    private HotKeyGesture? hotKey;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyCanExecuteChangedFor(nameof(CloseCurrentTabCommand))]
+    private NoteViewModel? selectedNote;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    private bool isSaving;
+
+    [ObservableProperty] private bool isHelpOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarning))]
+    private string? warning;
+
+    public MainWindowViewModel(NoteStore store, SettingsStore settingsStore, ActivationHotKey hotKeys)
+    {
+        this.store = store;
+        this.settingsStore = settingsStore;
+        Settings = new SettingsViewModel(settingsStore, hotKeys);
+        Settings.Closed += () => EditorFocusRequested?.Invoke();
+        Stopwatch = new StopwatchViewModel(settingsStore);
+        Reminder = new ReminderViewModel();
+
+        // After a header menu: keep writing.
+        Stopwatch.CloseRequested += () => EditorFocusRequested?.Invoke();
+        Reminder.CloseRequested += () => EditorFocusRequested?.Invoke();
+
+        foreach (var record in store.LoadAll().OrderBy(r => r.CreatedUtc))
+            Notes.Add(new NoteViewModel(record, OnNoteEdited));
+
+        // The store reports from a background thread.
+        store.PendingChanged += pending => Dispatcher.UIThread.Post(() => IsSaving = pending);
+
+        hotKeys.Changed += gesture =>
+        {
+            Warning = null;
+            hotKey = gesture;
+            OnPropertyChanged(nameof(FooterHint));
+        };
+
+        Loc.Instance.LanguageChanged += () =>
+        {
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(FooterHint));
+            foreach (var note in Notes)
+                note.RefreshTitle();
+        };
+
+        if (Notes.Count == 0)
+            NewNote();
+        else
+            SelectedNote = Notes.FirstOrDefault(n => n.Id == settingsStore.Settings.LastNoteId) ?? Notes[0];
+    }
+
+    public SettingsViewModel Settings { get; }
+
+    /// <summary>The stopwatch behind the clock in the header – one for the whole app, not per note.</summary>
+    public StopwatchViewModel Stopwatch { get; }
+
+    /// <summary>The bell in the header – always acts on the selected note.</summary>
+    public ReminderViewModel Reminder { get; }
+
+    /// <summary>Each note is a tab, in the order they were created.</summary>
+    public ObservableCollection<NoteViewModel> Notes { get; } = new();
+
+    public double RestoreWidth => Math.Clamp(settingsStore.Settings.WindowWidth, 520, 3000);
+
+    public double RestoreHeight => Math.Clamp(settingsStore.Settings.WindowHeight, 360, 2000);
+
+    /// <summary>Asks the view to put the caret into the editor.</summary>
+    public event Action? EditorFocusRequested;
+
+    public string StatusText => Loc.T(IsSaving ? "Status.Saving" : "Status.Saved");
+
+    public string FooterHint => hotKey is null
+        ? Loc.T("Footer.Shortcuts")
+        : Loc.T("Footer.WithHotKey", hotKey.Display, Loc.T("Footer.Shortcuts"));
+
+    public bool HasSelection => SelectedNote is not null;
+
+    public bool HasWarning => !string.IsNullOrWhiteSpace(Warning);
+
+    [RelayCommand]
+    public void NewNote()
+    {
+        // Don't multiply empty notes: if one is already open, switch to it.
+        var reusable = Notes.FirstOrDefault(n => n.IsEmpty);
+        if (reusable is not null)
+        {
+            SelectedNote = reusable;
+            EditorFocusRequested?.Invoke();
+            return;
+        }
+
+        var note = new NoteViewModel(new NoteRecord(), OnNoteEdited);
+        Notes.Add(note);
+        store.Touch(note.Record);
+
+        SelectedNote = note;
+        EditorFocusRequested?.Invoke();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void CloseCurrentTab()
+    {
+        if (SelectedNote is not null)
+            CloseTab(SelectedNote);
+    }
+
+    [RelayCommand]
+    private void OpenHelp()
+    {
+        Settings.Close();
+        IsHelpOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseHelp()
+    {
+        IsHelpOpen = false;
+        EditorFocusRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        IsHelpOpen = false;
+        Settings.Open();
+    }
+
+    /// <summary>
+    /// Esc closes from the inside out: the overlay first, only the last press hides the window.
+    /// Returns <c>false</c> if nothing was open anymore.
+    /// </summary>
+    public bool CloseTopOverlay()
+    {
+        if (Settings.IsOpen)
+            Settings.Close();
+        else if (IsHelpOpen)
+            CloseHelp();
+        else
+            return false;
+
+        return true;
+    }
+
+    /// <summary>Closes a specific tab (✕ button). At least one tab always remains.</summary>
+    public void CloseTab(NoteViewModel note)
+    {
+        var index = Notes.IndexOf(note);
+        if (index < 0)
+            return;
+
+        Notes.Remove(note);
+        store.Delete(note.Record);
+
+        if (Notes.Count == 0)
+        {
+            NewNote();
+            return;
+        }
+
+        if (SelectedNote == note || SelectedNote is null)
+            SelectedNote = Notes[Math.Min(index, Notes.Count - 1)];
+    }
+
+    /// <summary>Called when the window is shown via the hotkey.</summary>
+    public void PrepareForActivation()
+    {
+        if (settingsStore.Settings.NewNoteOnActivate)
+            NewNote();
+
+        SelectedNote ??= Notes.FirstOrDefault();
+    }
+
+    /// <summary>"Remind me again" in the Windows notification.</summary>
+    public void SnoozeReminder(string noteId, int minutes)
+    {
+        if (FindNote(noteId) is { } note)
+            note.Reminder = DateTimeOffset.UtcNow.AddMinutes(minutes);
+    }
+
+    /// <summary>Click on the notification: switch to that note (if it still exists).</summary>
+    public bool SelectNote(string noteId)
+    {
+        if (FindNote(noteId) is not { } note)
+            return false;
+
+        SelectedNote = note;
+        return true;
+    }
+
+    private NoteViewModel? FindNote(string noteId) => Notes.FirstOrDefault(n => n.Id == noteId);
+
+    /// <summary>Write everything pending to disk immediately (hide, quit).</summary>
+    public void FlushPending() => store.Flush();
+
+    public void RememberWindowSize(double width, double height)
+    {
+        var settings = settingsStore.Settings;
+        if (width <= 0 || height <= 0)
+            return;
+        if (Math.Abs(settings.WindowWidth - width) < 1 && Math.Abs(settings.WindowHeight - height) < 1)
+            return;
+
+        settings.WindowWidth = width;
+        settings.WindowHeight = height;
+        settingsStore.Save();
+    }
+
+    private void OnNoteEdited(NoteViewModel note) => store.Touch(note.Record);
+
+    partial void OnSelectedNoteChanged(NoteViewModel? value)
+    {
+        Reminder.Note = value;
+
+        var settings = settingsStore.Settings;
+        if (value is null || settings.LastNoteId == value.Id)
+            return;
+
+        settings.LastNoteId = value.Id;
+        settingsStore.Save();
+    }
+}

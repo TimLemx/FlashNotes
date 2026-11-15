@@ -1,0 +1,45 @@
+<views:HeaderMenuView xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:vm="using:FlashNotes.ViewModels"
+                      xmlns:views="using:FlashNotes.Views"
+                      xmlns:l="using:FlashNotes.Services.Localization"
+                      x:Class="FlashNotes.Views.StopwatchView"
+                      x:DataType="vm:StopwatchViewModel">
+
+    <!-- Clock in the header. Stopped: just the icon. Running (accent color) or paused: the time
+         next to it. The stopwatch keeps running while the menu is closed. -->
+    <Button x:Name="MenuButton" Classes="headerButton headerPill"
+            Classes.running="{Binding IsRunning}"
+            ToolTip.Tip="{Binding HeaderTip}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="headerIcon" Data="{StaticResource Icon.Stopwatch}" />
+            <TextBlock Classes="pillText" Text="{Binding ElapsedText}" IsVisible="{Binding HasTime}" />
+        </StackPanel>
+
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="headerMenu">
+                <Border Classes="slashMenu headerMenu">
+                    <StackPanel Spacing="10" Margin="4,2,4,4">
+                        <TextBlock Classes="menuCaption" Margin="2,0,0,0" Text="{l:Tr Stopwatch.Title}" />
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Classes="stopwatchBig" Text="{Binding ElapsedText}" />
+                            <TextBlock Classes="stopwatchTenths" Text="{Binding TenthsText}" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,6,*">
+                            <Button Classes="accentButton" HorizontalAlignment="Stretch"
+                                    Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" />
+                            <Button Grid.Column="2" Classes="textButton" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Content="{l:Tr Stopwatch.Reset}" Command="{Binding ResetCommand}" />
+                        </Grid>
+
+                        <Button Classes="textButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Content="{l:Tr Stopwatch.Insert}" Command="{Binding InsertCommand}" />
+                    </StackPanel>
+                </Border>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</views:HeaderMenuView>

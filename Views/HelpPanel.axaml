@@ -1,0 +1,51 @@
+<views:OverlayPanel xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FlashNotes.ViewModels"
+             xmlns:views="using:FlashNotes.Views"
+             xmlns:l="using:FlashNotes.Services.Localization"
+             x:Class="FlashNotes.Views.HelpPanel"
+             x:DataType="vm:MainWindowViewModel"
+             IsVisible="{Binding IsHelpOpen}">
+
+    <!-- Help overlay: centered card over a dimmed background -->
+    <Grid>
+        <Button Classes="overlayScrim" Command="{Binding CloseHelpCommand}" />
+
+        <Border Classes="overlayCard" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Width="500" Margin="24">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+                    <TextBlock Text="{l:Tr Help.Title}" Classes="overlayTitle" />
+                    <Button Grid.Column="1" Classes="tabClose" Content="✕" Width="22" Height="22" FontSize="11"
+                            Command="{Binding CloseHelpCommand}" ToolTip.Tip="{l:Tr Common.Close}" />
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                    <!-- Rows are filled in code (HelpPanel.axaml.cs) – rebuilt on a language switch. -->
+                    <ItemsControl x:Name="EntriesList" Margin="0,0,6,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="9" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="views:HelpEntry">
+                                <Grid ColumnDefinitions="118,*,Auto">
+                                    <Border Classes="helpSyntax"><TextBlock Text="{Binding Syntax}" /></Border>
+                                    <TextBlock Grid.Column="1" Classes="helpDesc" Text="{Binding Description}"
+                                               TextWrapping="Wrap" Margin="0,0,10,0" />
+                                    <TextBlock Grid.Column="2" Classes="helpKey" Text="{Binding Shortcut}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="2" Spacing="5" Margin="0,16,0,0">
+                    <TextBlock Classes="overlayNote" Text="{l:Tr Help.Note.Blocks}" />
+                    <TextBlock Classes="overlayNote" Text="{l:Tr Help.Note.Markers}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</views:OverlayPanel>

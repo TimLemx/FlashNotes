@@ -1,0 +1,162 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:FlashNotes.ViewModels"
+        xmlns:views="using:FlashNotes.Views"
+        xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+        xmlns:l="using:FlashNotes.Services.Localization"
+        x:Class="FlashNotes.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="FlashNotes"
+        Width="900" Height="600"
+        MinWidth="520" MinHeight="360"
+        ShowInTaskbar="{Binding Settings.ShowInTaskbar}"
+        SystemDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource FlashBg}"
+        Icon="avares://FlashNotes/Assets/flashnotes.ico">
+
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewNoteCommand}" />
+        <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseCurrentTabCommand}" />
+        <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
+    </Window.KeyBindings>
+
+    <!-- OffScreenMargin: when maximized, Windows pushes the window border off-screen – without
+         this margin the outer edge of the content (e.g. the caption buttons) would be cut off. -->
+    <Grid Margin="{Binding $parent[Window].OffScreenMargin}">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+            <!-- Header: replaces the native Windows title bar (SystemDecorations=BorderOnly).
+                 The whole header is the drag area; buttons handle their clicks themselves. -->
+            <Grid Grid.Row="0" RowDefinitions="Auto,Auto"
+                  Background="Transparent" PointerPressed="OnHeaderPointerPressed">
+                <Grid Grid.Row="1" Margin="18,0,18,12" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Path Data="M9.68,1.2 L4.48,8.96 L7.39,8.96 L6.34,14.8 L11.76,6.98 L8.77,6.98 Z"
+                              Fill="{DynamicResource FlashText}" Stretch="Uniform" Width="15" Height="15" />
+                        <TextBlock Text="FlashNotes" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource FlashText}" />
+                    </StackPanel>
+
+                    <!-- Clock and bell: own views (button + menu), see StopwatchView / ReminderView. -->
+                    <views:StopwatchView x:Name="StopwatchView" Grid.Column="2" Margin="0,0,8,0"
+                                         DataContext="{Binding Stopwatch}" />
+                    <views:ReminderView x:Name="ReminderView" Grid.Column="3" Margin="0,0,8,0"
+                                        DataContext="{Binding Reminder}" />
+
+                    <Button Grid.Column="4" Classes="headerButton" Content="?" Margin="0,0,8,0"
+                            Command="{Binding OpenHelpCommand}"
+                            ToolTip.Tip="{l:Tr Header.Help}" />
+
+                    <Button Grid.Column="5" Classes="headerButton"
+                            Command="{Binding OpenSettingsCommand}"
+                            ToolTip.Tip="{l:Tr Header.Settings}">
+                        <Path Fill="{DynamicResource FlashText}" Stretch="Uniform" Width="14" Height="14"
+                              Data="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z" />
+                    </Button>
+                </Grid>
+
+                <!-- Window buttons like in Windows 11, flush in the top right corner – in their own
+                     row above help and settings. Glyphs from Segoe Fluent Icons (Windows 11) /
+                     Segoe MDL2 Assets (Windows 10). -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Classes="captionButton" Content="&#xE921;" Click="OnMinimizeClick"
+                            ToolTip.Tip="{l:Tr Window.Minimize}" />
+                    <!-- Tooltip set in code: "Maximize" or "Restore" depending on the window state. -->
+                    <Button x:Name="MaximizeButton" Classes="captionButton" Content="&#xE922;" Click="OnMaximizeClick" />
+                    <Button Classes="captionButton close" Content="&#xE8BB;" Click="OnCloseClick"
+                            ToolTip.Tip="{l:Tr Common.Close}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Notice, e.g. when the hotkey is already taken -->
+            <Border Grid.Row="1" Margin="18,0,18,10" Padding="11,8" CornerRadius="6"
+                    IsVisible="{Binding HasWarning}"
+                    Background="{DynamicResource FlashWarnBg}"
+                    BorderBrush="{DynamicResource FlashWarnBorder}"
+                    BorderThickness="1">
+                <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" FontSize="11.5"
+                           Foreground="{DynamicResource FlashText}" />
+            </Border>
+
+            <!-- Tab strip + editor -->
+            <Grid Grid.Row="2" Margin="18,0,18,0" RowDefinitions="Auto,*">
+
+                <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+                    <Border Grid.Column="0" Classes="tabTrack">
+                        <ListBox Classes="tabStrip"
+                                 ItemsSource="{Binding Notes}"
+                                 SelectedItem="{Binding SelectedNote}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NoteViewModel">
+                                    <Border Classes="tabItem" ToolTip.Tip="{Binding Title}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <!-- Small bell: this note has a reminder. -->
+                                            <Path Classes="tabBell" Data="{StaticResource Icon.Bell}"
+                                                  IsVisible="{Binding HasReminder}"
+                                                  ToolTip.Tip="{Binding ReminderTip}" />
+                                            <TextBlock Text="{Binding Title}" FontSize="12.5"
+                                                       MaxWidth="150" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                            <Button Classes="tabClose" Content="✕" Click="OnCloseTabClick"
+                                                    ToolTip.Tip="{l:Tr Tabs.Close}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+
+                    <Button Grid.Column="1" Classes="newTab" Command="{Binding NewNoteCommand}"
+                            Content="＋" Margin="6,0,0,0"
+                            ToolTip.Tip="{l:Tr Tabs.New}" />
+                </Grid>
+
+                <Border Grid.Row="1"
+                        Background="{DynamicResource FlashSurface}"
+                        BorderBrush="{DynamicResource FlashBorder}"
+                        BorderThickness="1" CornerRadius="8" ClipToBounds="True"
+                        BoxShadow="0 2 14 -4 #1F000000">
+                    <Grid x:Name="EditorHost">
+                        <ae:TextEditor x:Name="Editor"
+                                       IsVisible="{Binding HasSelection}"
+                                       ShowLineNumbers="False"
+                                       WordWrap="True"
+                                       Background="Transparent"
+                                       Foreground="{DynamicResource MdText}"
+                                       FontSize="13.5"
+                                       Padding="16,14"
+                                       VerticalAlignment="Stretch" />
+
+                        <TextBlock x:Name="Placeholder"
+                                   Text="{l:Tr Editor.Placeholder}"
+                                   Foreground="{DynamicResource FlashMuted}" FontSize="13.5"
+                                   Margin="17,15,0,0"
+                                   IsHitTestVisible="False" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Status line -->
+            <Grid Grid.Row="3" Margin="18,8,18,12" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="caption" Text="{Binding StatusText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding FooterHint}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
+            </Grid>
+        </Grid>
+
+        <!-- Overlays covering the whole window -->
+        <views:HelpPanel />
+        <views:SettingsPanel />
+    </Grid>
+</Window>

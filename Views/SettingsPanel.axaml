@@ -1,0 +1,120 @@
+<views:OverlayPanel xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FlashNotes.ViewModels"
+             xmlns:views="using:FlashNotes.Views"
+             xmlns:l="using:FlashNotes.Services.Localization"
+             x:Class="FlashNotes.Views.SettingsPanel"
+             x:DataType="vm:MainWindowViewModel"
+             IsVisible="{Binding Settings.IsOpen}">
+
+    <!-- Settings: same card as the help. The panel itself inherits the MainWindowViewModel like
+         HelpPanel; only its content switches to Settings. Never put DataContext and a binding on
+         the same element – the binding would briefly see the inherited (wrong) DataContext. -->
+    <Grid DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
+        <Button Classes="overlayScrim" Command="{Binding CloseCommand}" />
+
+        <Border Classes="overlayCard" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Width="460" Margin="24">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <TextBlock Text="{l:Tr Settings.Title}" Classes="overlayTitle" />
+                    <Button Grid.Column="1" Classes="tabClose" Content="✕" Width="22" Height="22" FontSize="11"
+                            Command="{Binding CloseCommand}" ToolTip.Tip="{l:Tr Common.Close}" />
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,6,0">
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.HotKey.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.HotKey.Desc}" />
+                            </StackPanel>
+                            <views:HotKeyRecorder Grid.Column="1" Classes="hotKeyField"
+                                                  Classes.recording="{Binding IsRecordingHotKey}"
+                                                  IsRecording="{Binding IsRecordingHotKey}"
+                                                  Content="{Binding HotKeyButtonText}"
+                                                  Command="{Binding StartHotKeyRecordingCommand}"
+                                                  RecordedCommand="{Binding CompleteHotKeyRecordingCommand}" />
+                        </Grid>
+
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.Language.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.Language.Desc}" />
+                            </StackPanel>
+                            <!-- One entry per file in Assets/Lang, each named in its own language. -->
+                            <ComboBox Grid.Column="1" Classes="setting"
+                                      ItemsSource="{Binding LanguageOptions}"
+                                      SelectedItem="{Binding SelectedLanguage}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="l:LanguageInfo">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.Theme.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.Theme.Desc}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Classes="setting"
+                                      ItemsSource="{Binding ThemeOptions}"
+                                      SelectedItem="{Binding SelectedTheme}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ThemeOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Classes="settingDivider" />
+
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto" IsVisible="{Binding IsAutoStartSupported}">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.AutoStart.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.AutoStart.Desc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" Classes="setting" IsChecked="{Binding StartWithWindows}" />
+                        </Grid>
+
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.Taskbar.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.Taskbar.Desc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" Classes="setting" IsChecked="{Binding ShowInTaskbar}" />
+                        </Grid>
+
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.NewNote.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.NewNote.Desc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" Classes="setting" IsChecked="{Binding NewNoteOnActivate}" />
+                        </Grid>
+
+                        <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                            <StackPanel Classes="settingText">
+                                <TextBlock Classes="settingLabel" Text="{l:Tr Settings.CloseExits.Label}" />
+                                <TextBlock Classes="settingDesc" Text="{l:Tr Settings.CloseExits.Desc}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" Classes="setting" IsChecked="{Binding CloseButtonExits}" />
+                        </Grid>
+
+                        <Border Classes="settingError" IsVisible="{Binding HasError}">
+                            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
+                    <Button Classes="textButton" Content="{l:Tr Settings.OpenNotesFolder}" Command="{Binding OpenNotesFolderCommand}" />
+                    <Button Classes="textButton" Content="{l:Tr Settings.OpenSettingsFile}" Command="{Binding OpenSettingsFileCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</views:OverlayPanel>

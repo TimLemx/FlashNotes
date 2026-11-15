@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+publish/
+
+# IDE / user-specific
+.idea/
+.vs/
+.vscode/
+*.user
+*.DotSettings.user
+*.suo
+
+# OS
+Thumbs.db
+Desktop.ini

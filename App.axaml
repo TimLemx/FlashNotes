@@ -1,0 +1,886 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:search="clr-namespace:AvaloniaEdit.Search;assembly=AvaloniaEdit"
+             x:Class="FlashNotes.App"
+             RequestedThemeVariant="Light">
+
+    <!-- Design from the settings (Light / Dark / like Windows), applied at startup by AppThemes.
+         Light: black and white. Dark: dark grey surfaces with a blue accent.
+         Every color lives here in both variants – styles and code (MarkdownTheme) only ever
+         reference these keys, so switching the design switches everything at once. -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="FlashBg" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="FlashSurface" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="FlashSubtle" Color="#F4F4F4" />
+                    <SolidColorBrush x:Key="FlashBorder" Color="#E2E2E2" />
+                    <SolidColorBrush x:Key="FlashText" Color="#111111" />
+                    <SolidColorBrush x:Key="FlashMuted" Color="#8A8A8A" />
+                    <SolidColorBrush x:Key="FlashWarnBg" Color="#F4F4F4" />
+                    <SolidColorBrush x:Key="FlashWarnBorder" Color="#D6D6D6" />
+
+                    <!-- Accent: active formats, switches, recording, checked boxes. -->
+                    <SolidColorBrush x:Key="FlashAccent" Color="#111111" />
+                    <SolidColorBrush x:Key="FlashAccentHover" Color="#333333" />
+                    <SolidColorBrush x:Key="FlashAccentPressed" Color="#000000" />
+                    <SolidColorBrush x:Key="FlashOnAccent" Color="#FFFFFF" />
+
+                    <!-- Translucent overlays: darken in light mode, lighten in dark mode. -->
+                    <SolidColorBrush x:Key="FlashHover" Color="#0A000000" />
+                    <SolidColorBrush x:Key="FlashCaptionHover" Color="#0F000000" />
+                    <SolidColorBrush x:Key="FlashCaptionPressed" Color="#1A000000" />
+                    <SolidColorBrush x:Key="FlashScrim" Color="#66000000" />
+                    <SolidColorBrush x:Key="FlashSelection" Color="#33000000" />
+                    <SolidColorBrush x:Key="FlashSwatchBorder" Color="#1F000000" />
+
+                    <!-- Editor rendering (MarkdownTheme). -->
+                    <SolidColorBrush x:Key="MdText" Color="#111111" />
+                    <SolidColorBrush x:Key="MdMuted" Color="#8A8A8A" />
+                    <SolidColorBrush x:Key="MdFaint" Color="#B8B8B8" />
+                    <SolidColorBrush x:Key="MdRule" Color="#E2E2E2" />
+                    <SolidColorBrush x:Key="MdCodeBackground" Color="#F4F4F4" />
+                    <SolidColorBrush x:Key="MdInlineCodeBackground" Color="#EEEEEE" />
+                    <SolidColorBrush x:Key="MdQuoteBar" Color="#111111" />
+                    <SolidColorBrush x:Key="MdSearchResult" Color="#26000000" />
+
+                    <!-- Highlighters: light enough for black text. -->
+                    <SolidColorBrush x:Key="MdHighlightYellow" Color="#FFEE99" />
+                    <SolidColorBrush x:Key="MdHighlightOrange" Color="#FFD8A8" />
+                    <SolidColorBrush x:Key="MdHighlightRed" Color="#FFC9C9" />
+                    <SolidColorBrush x:Key="MdHighlightGreen" Color="#C9F0C2" />
+                    <SolidColorBrush x:Key="MdHighlightBlue" Color="#C8E1FF" />
+                    <SolidColorBrush x:Key="MdHighlightPurple" Color="#E5D4FF" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="FlashBg" Color="#1C1C1F" />
+                    <SolidColorBrush x:Key="FlashSurface" Color="#242428" />
+                    <SolidColorBrush x:Key="FlashSubtle" Color="#2E2E33" />
+                    <SolidColorBrush x:Key="FlashBorder" Color="#3A3A40" />
+                    <SolidColorBrush x:Key="FlashText" Color="#ECECEF" />
+                    <SolidColorBrush x:Key="FlashMuted" Color="#9A9AA2" />
+                    <SolidColorBrush x:Key="FlashWarnBg" Color="#2E2E33" />
+                    <SolidColorBrush x:Key="FlashWarnBorder" Color="#46464D" />
+
+                    <SolidColorBrush x:Key="FlashAccent" Color="#4A8CFF" />
+                    <SolidColorBrush x:Key="FlashAccentHover" Color="#6AA1FF" />
+                    <SolidColorBrush x:Key="FlashAccentPressed" Color="#3A78E6" />
+                    <SolidColorBrush x:Key="FlashOnAccent" Color="#FFFFFF" />
+
+                    <SolidColorBrush x:Key="FlashHover" Color="#0FFFFFFF" />
+                    <SolidColorBrush x:Key="FlashCaptionHover" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="FlashCaptionPressed" Color="#22FFFFFF" />
+                    <SolidColorBrush x:Key="FlashScrim" Color="#99000000" />
+                    <SolidColorBrush x:Key="FlashSelection" Color="#664A8CFF" />
+                    <SolidColorBrush x:Key="FlashSwatchBorder" Color="#33FFFFFF" />
+
+                    <SolidColorBrush x:Key="MdText" Color="#ECECEF" />
+                    <SolidColorBrush x:Key="MdMuted" Color="#9A9AA2" />
+                    <SolidColorBrush x:Key="MdFaint" Color="#5E5E66" />
+                    <SolidColorBrush x:Key="MdRule" Color="#3A3A40" />
+                    <SolidColorBrush x:Key="MdCodeBackground" Color="#2A2A2F" />
+                    <SolidColorBrush x:Key="MdInlineCodeBackground" Color="#333339" />
+                    <SolidColorBrush x:Key="MdQuoteBar" Color="#4A8CFF" />
+                    <SolidColorBrush x:Key="MdSearchResult" Color="#404A8CFF" />
+
+                    <!-- Highlighters: dark and muted so the light text stays readable. -->
+                    <SolidColorBrush x:Key="MdHighlightYellow" Color="#5C4D16" />
+                    <SolidColorBrush x:Key="MdHighlightOrange" Color="#5E3B1A" />
+                    <SolidColorBrush x:Key="MdHighlightRed" Color="#5C2828" />
+                    <SolidColorBrush x:Key="MdHighlightGreen" Color="#25472C" />
+                    <SolidColorBrush x:Key="MdHighlightBlue" Color="#1E3A5F" />
+                    <SolidColorBrush x:Key="MdHighlightPurple" Color="#3F2D5E" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Icons (Material Design Icons, Apache 2.0) – defined once, used via
+                 Data="{StaticResource Icon.…}". -->
+            <StreamGeometry x:Key="Icon.Bell">M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21</StreamGeometry>
+            <StreamGeometry x:Key="Icon.BellOutline">M10,21H14A2,2 0 0,1 12,23A2,2 0 0,1 10,21M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M17,11A5,5 0 0,0 12,6A5,5 0 0,0 7,11V18H17V11Z</StreamGeometry>
+            <StreamGeometry x:Key="Icon.Stopwatch">M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z</StreamGeometry>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <!-- Dark palette for FluentTheme's own controls (ComboBox, tooltips, scroll bars …):
+             the same dark grey and blue accent as above. Light keeps the defaults. -->
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#4A8CFF" RegionColor="#242428" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+
+        <!-- Tab strip: turn off FluentTheme's own ListBoxItem highlighting; the look comes
+             entirely from Border.tabItem below. -->
+        <Style Selector="ListBox.tabStrip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="ListBox.tabStrip ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="9" />
+        </Style>
+        <Style Selector="ListBox.tabStrip ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.tabStrip ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.tabStrip ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.tabStrip ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <!-- Track: the grey channel the tabs float on as cards. -->
+        <Style Selector="Border.tabTrack">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="4" />
+        </Style>
+
+        <!-- Inactive tab: unobtrusive, lies flat in the track. -->
+        <Style Selector="Border.tabItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.16" />
+                    <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.16" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.tabItem TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Foreground" Duration="0:0:0.16" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Border.tabItem">
+            <Setter Property="Background" Value="{DynamicResource FlashHover}" />
+        </Style>
+
+        <!-- Active tab: white, slightly raised card with a soft shadow - the "pop" that a flat
+             underline tab lacks. -->
+        <Style Selector="ListBoxItem:selected Border.tabItem">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BoxShadow" Value="0 1 2 0 #14000000, 0 4 12 -2 #1F000000" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.tabItem TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style Selector="Button.tabClose">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.tabClose:pointerover">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <Style Selector="Button.newTab">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.newTab:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.92)" />
+        </Style>
+        <Style Selector="Button.newTab:pointerover">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+        </Style>
+
+        <Style Selector="TextBlock.caption">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+        </Style>
+
+        <!-- Help/settings button in the header: same look as the new-note button next to it. -->
+        <Style Selector="Button.headerButton">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.headerButton:pointerover">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+        </Style>
+        <Style Selector="Button.headerButton:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.92)" />
+        </Style>
+
+        <!-- Clock and bell in the header: same button, but it grows to show a time next to the
+             icon. Accent color while the stopwatch runs / while the note has a reminder. -->
+        <Style Selector="Button.headerPill">
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style Selector="Path.headerIcon">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Fill" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="TextBlock.pillText">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <!-- Segoe UI has equal-width digits: the running time doesn't wobble. -->
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="Button.headerPill.active, Button.headerPill.running">
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccent}" />
+        </Style>
+        <Style Selector="Button.headerPill.active /template/ ContentPresenter#PART_ContentPresenter, Button.headerPill.running /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccent}" />
+        </Style>
+        <Style Selector="Button.headerPill.active:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.headerPill.running:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashAccentHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccentHover}" />
+        </Style>
+        <Style Selector="Button.headerPill.active Path.headerIcon, Button.headerPill.running Path.headerIcon">
+            <Setter Property="Fill" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+        <Style Selector="Button.headerPill.active TextBlock.pillText, Button.headerPill.running TextBlock.pillText">
+            <Setter Property="Foreground" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+
+        <!-- Bell on a tab with a reminder: muted like the tab title, full color on the active tab. -->
+        <Style Selector="Path.tabBell">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource FlashMuted}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Path.tabBell">
+            <Setter Property="Fill" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <!-- Menus below the bell and clock: a Flyout whose own frame is invisible – the card
+             inside (Border.slashMenu) looks exactly like the slash menu, just a bit wider. -->
+        <Style Selector="FlyoutPresenter.headerMenu">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MaxWidth" Value="400" />
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="Border.headerMenu">
+            <Setter Property="Width" Value="270" />
+            <Setter Property="Margin" Value="12,4,0,12" />
+        </Style>
+        <Style Selector="Border.reminderCurrent">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="8,4,4,4" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style Selector="Path.menuIcon">
+            <Setter Property="Width" Value="13" />
+            <Setter Property="Height" Value="13" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <!-- A row in a header menu: a real Button (Command binding, keyboard), styled like the
+             rows of the slash menu. -->
+        <Style Selector="Button.menuItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.menuItem.compact">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Padding" Value="8,4" />
+        </Style>
+        <Style Selector="Button.menuItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+        </Style>
+        <Style Selector="Button.menuItem.compact:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+        </Style>
+        <Style Selector="Button.menuItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+        </Style>
+
+        <!-- Text input inside a menu (reminder time): like the search box. -->
+        <Style Selector="TextBox.menuInput">
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Margin" Value="2,4,2,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource FlashText}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource FlashSelection}" />
+            <Setter Property="SelectionForegroundBrush" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="TextBox.menuInput:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+        </Style>
+        <Style Selector="TextBox.menuInput:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBox.menuInput /template/ TextBlock#PART_Watermark">
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+        </Style>
+
+        <!-- Stopwatch display -->
+        <Style Selector="TextBlock.stopwatchBig">
+            <Setter Property="FontSize" Value="36" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="TextBlock.stopwatchTenths">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="1,0,0,6" />
+        </Style>
+
+        <!-- Primary action (start/pause): filled in the accent color. -->
+        <Style Selector="Button.accentButton">
+            <Setter Property="Background" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="11,7" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashOnAccent}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.accentButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashAccentHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+        <Style Selector="Button.accentButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashAccentPressed}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+
+        <!-- Window buttons (minimize, maximize, close): size, colors and glyphs like Windows 11.
+             The background is set on the template's ContentPresenter because FluentTheme does
+             it the same way per state. -->
+        <Style Selector="Button.captionButton">
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="Button.captionButton:pressed">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="Button.captionButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashCaptionHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="Button.captionButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashCaptionPressed}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="Button.captionButton.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#C42B1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.captionButton.close:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#C83F31" />
+            <Setter Property="Foreground" Value="#E6FFFFFF" />
+        </Style>
+
+        <!-- Overlays (help, settings): dimmed background + centered card. -->
+        <Style Selector="Button.overlayScrim">
+            <Setter Property="Background" Value="{DynamicResource FlashScrim}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <!-- FluentTheme doesn't bind the button chrome to its own Background property in every
+             state - so each state has to be set individually. -->
+        <Style Selector="Button.overlayScrim /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashScrim}" />
+        </Style>
+        <Style Selector="Button.overlayScrim:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashScrim}" />
+        </Style>
+        <Style Selector="Button.overlayScrim:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashScrim}" />
+        </Style>
+
+        <Style Selector="Border.overlayCard">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="22" />
+            <Setter Property="BoxShadow" Value="0 16 48 -8 #4D000000" />
+        </Style>
+
+        <Style Selector="TextBlock.overlayTitle">
+            <Setter Property="FontSize" Value="15.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="TextBlock.overlayNote">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+        </Style>
+
+        <Style Selector="TextBlock.helpKey">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+        </Style>
+
+        <!-- Settings -->
+        <Style Selector="Grid.settingRow">
+            <Setter Property="Margin" Value="0,9" />
+        </Style>
+        <Style Selector="StackPanel.settingText">
+            <Setter Property="Spacing" Value="2" />
+            <Setter Property="Margin" Value="0,0,16,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.settingLabel">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="TextBlock.settingDesc">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+        </Style>
+        <Style Selector="Border.settingDivider">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="Margin" Value="0,6" />
+        </Style>
+        <Style Selector="Border.settingError">
+            <Setter Property="Margin" Value="0,10,0,0" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="{DynamicResource FlashWarnBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashWarnBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Border.settingError TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <!-- ToggleSwitch: accent color instead of system blue, without the "On"/"Off" label next to it. -->
+        <Style Selector="ToggleSwitch.setting">
+            <Setter Property="OnContent" Value="{x:Null}" />
+            <Setter Property="OffContent" Value="{x:Null}" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ToggleSwitch.setting:checked /template/ Border#SwitchKnobBounds">
+            <Setter Property="Background" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccent}" />
+        </Style>
+        <Style Selector="ToggleSwitch.setting:checked:pointerover /template/ Border#SwitchKnobBounds">
+            <Setter Property="Background" Value="{DynamicResource FlashAccentHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccentHover}" />
+        </Style>
+        <Style Selector="ToggleSwitch.setting:checked:pressed /template/ Border#SwitchKnobBounds">
+            <Setter Property="Background" Value="{DynamicResource FlashAccentPressed}" />
+        </Style>
+
+        <!-- Dropdown in the settings: same size and shape as the hotkey field above it. -->
+        <Style Selector="ComboBox.setting">
+            <Setter Property="MinWidth" Value="140" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="12,0,8,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <!-- Hotkey field: looks like a key, accent color while recording. -->
+        <Style Selector="Button.hotKeyField">
+            <Setter Property="MinWidth" Value="140" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.hotKeyField:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="Button.hotKeyField.recording /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+
+        <Style Selector="Button.textButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="11,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="Button.textButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <!-- Slash menu ("/" at the start of a line) -->
+        <Style Selector="Border.slashMenu">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="5" />
+            <Setter Property="Width" Value="250" />
+            <Setter Property="Margin" Value="0,2,12,12" />
+            <Setter Property="BoxShadow" Value="0 8 24 -6 #40000000" />
+        </Style>
+        <Style Selector="Border.slashItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.slashItem:pointerover">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+        </Style>
+        <Style Selector="Border.slashItem.selected">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+        </Style>
+        <Style Selector="Border.slashIcon">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.slashIcon TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.slashLabel">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.slashHint">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0,2,0" />
+        </Style>
+
+        <!-- Editor right-click menu: card and rows like the slash menu, with a toolbar of format
+             buttons and a row of highlighter colors on top. -->
+        <Style Selector="Border.formatMenu">
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="MinWidth" Value="214" />
+        </Style>
+        <Style Selector="Border.formatButton">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Border.formatButton > TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.formatButton > Path">
+            <Setter Property="Fill" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="Border.formatButton:pointerover">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+        </Style>
+        <!-- Active format: accent color like the hotkey field while recording. -->
+        <Style Selector="Border.formatButton.active">
+            <Setter Property="Background" Value="{DynamicResource FlashAccent}" />
+        </Style>
+        <Style Selector="Border.formatButton.active > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+        <Style Selector="Border.formatButton.active > Path">
+            <Setter Property="Fill" Value="{DynamicResource FlashOnAccent}" />
+        </Style>
+
+        <Style Selector="Border.menuDivider">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="Margin" Value="2,4" />
+        </Style>
+        <Style Selector="TextBlock.menuCaption">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="Margin" Value="6,0,0,2" />
+        </Style>
+
+        <Style Selector="Border.colorSwatch">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashSwatchBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="RenderTransform" Value="scale(1)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.colorSwatch:pointerover">
+            <Setter Property="RenderTransform" Value="scale(1.12)" />
+        </Style>
+        <Style Selector="Border.colorSwatch.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashText}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Border.clearSwatch">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+        </Style>
+        <Style Selector="Border.clearSwatch TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.colorSwatch.disabled">
+            <Setter Property="Opacity" Value="0.35" />
+            <Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="RenderTransform" Value="scale(1)" />
+        </Style>
+
+        <Style Selector="Border.menuRow">
+            <Setter Property="Padding" Value="8,6" />
+        </Style>
+        <Style Selector="Border.menuRow.disabled">
+            <Setter Property="Opacity" Value="0.4" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="Border.menuRow.disabled:pointerover">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <!-- Find / replace (Ctrl+F / Ctrl+H): AvaloniaEdit's built-in bar, restyled as the same
+             floating card as the menus. The template parts (PART_Border, PART_searchTextBox, …)
+             come from AvaloniaEdit's SearchPanel theme. -->
+        <Style Selector="search|SearchPanel">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Margin" Value="0,8,12,0" />
+            <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ Border#PART_Border">
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="BoxShadow" Value="0 8 24 -6 #40000000" />
+        </Style>
+
+        <Style Selector="search|SearchPanel /template/ TextBox">
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource FlashText}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource FlashSelection}" />
+            <Setter Property="SelectionForegroundBrush" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ TextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashBorder}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource FlashSurface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FlashAccent}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ TextBox /template/ TextBlock#PART_Watermark">
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+        </Style>
+
+        <Style Selector="search|SearchPanel /template/ Button">
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+        </Style>
+
+        <!-- Match case, whole word, regex (inside the search box) and the arrow that expands "Replace". -->
+        <Style Selector="search|SearchPanel /template/ ToggleButton">
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ ToggleButton:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ ToggleButton:checked">
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+        <Style Selector="search|SearchPanel /template/ ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FlashBorder}" />
+        </Style>
+
+        <Style Selector="search|SearchPanel /template/ TextBlock#PART_MessageContent">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+        </Style>
+
+        <Style Selector="Border.helpSyntax">
+            <Setter Property="Background" Value="{DynamicResource FlashSubtle}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.helpSyntax TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashText}" />
+        </Style>
+
+        <Style Selector="TextBlock.helpDesc">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource FlashMuted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Application.Styles>
+</Application>
