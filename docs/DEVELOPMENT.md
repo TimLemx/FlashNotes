@@ -425,20 +425,27 @@ Erweiterungspunkte von AvaloniaEdit, die sich alle einen Parser teilen:
 
 - **Zeilenbasiert**, kein vollständiger CommonMark-Parser: Er erkennt genau das, was der Editor
   darstellt, und liefert Positionen innerhalb der Zeile.
-- `Parse(text, fence)` → `MdLine` mit
-  - `Block` (`Paragraph`, `Heading`, `Quote`, `Bullet`, `Ordered`, `Task`, `Rule`, `Fence`, `Code`),
+- `Parse(text, context)` → `MdLine` mit
+  - `Block` (`Paragraph`, `Heading`, `Quote`, `Bullet`, `Ordered`, `Task`, `Rule`, `Fence`, `Code`,
+    `TableHeader`, `TableDelimiter`, `TableRow`),
   - Marker-Position/Länge (`"# "`, `"- [ ] "` …), Einrückung, Nummer, Checkbox-Zustand,
   - `Spans` (Bereiche mit `MdStyle`-Flags und ggf. `MdColor`),
   - `HiddenMarkers` (Inline-Steuerzeichen, die außerhalb der Cursorzeile verschwinden),
-  - `Links` (für Ctrl+Klick).
+  - `Links` (für Ctrl+Klick),
+  - bei Tabellenzeilen `Cells` (Inhalt ohne umgebenden Leerraum) und `Separators` (Leerraum +
+    `|` + Leerraum zwischen den Zellen; `\|` trennt nicht).
 - **Inline-Reihenfolge:** Code → Links → nackte URLs → Textmarker → Fett/Durchgestrichen/Kursiv.
   Erkannte Bereiche werden in einer Arbeitskopie mit `'\0'` maskiert, damit z. B. ein `*` in
   `` `code` `` oder in einer URL kein Kursiv auslöst. `**` wird vor `*` geprüft.
-- **Code-Blöcke** sind die einzige mehrzeilige Struktur. `GetFenceMap` berechnet einmal pro
-  Dokumentversion für jede Zeile, ob sie Fence, Code oder normal ist (ein offener Block reicht
-  bis zum Ende, wie auf GitHub).
+- **Code-Blöcke und Tabellen** sind die einzigen mehrzeiligen Strukturen. `GetBlockMap` berechnet
+  einmal pro Dokumentversion für jede Zeile, ob sie Fence, Code, Tabellenkopf, Trennzeile,
+  Tabellenzeile oder normal ist. Ein offener Code-Block reicht bis zum Ende, wie auf GitHub. Eine
+  Tabelle beginnt mit einer `|`-Zeile, auf die direkt eine Trennzeile (`| --- | --- |`) folgt, und
+  endet vor der ersten Zeile ohne führendes `|`. Anders als auf GitHub ist das führende `|`
+  Pflicht – sonst würde jeder Absatz mit einem `|` beim Tippen zur Tabelle. Ausrichtung per `:`
+  wird erkannt, aber nicht dargestellt (alles linksbündig).
 - **Cache:** `ParseLine(document, line)` hält pro `TextDocument` (über
-  `ConditionalWeakTable`) eine Fence-Map und geparste Zeilen für die aktuelle
+  `ConditionalWeakTable`) eine Block-Map und geparste Zeilen für die aktuelle
   `ITextSourceVersion`. Colorizer, Generator und Renderer fragen beim Zeichnen jede sichtbare
   Zeile mehrfach ab – geparst wird trotzdem nur einmal.
 - **Textmarker-Farben:** `=={name}…==`. Die akzeptierten Namen kommen aus allen Sprachdateien
@@ -458,6 +465,15 @@ Erweiterungspunkte von AvaloniaEdit, die sich alle einen Parser teilen:
   (Checkbox, klickbar). Das ist derselbe Mechanismus, den AvaloniaEdit für eingeklappte Faltungen
   nutzt. `CaretLine` bestimmt, in welcher Zeile die Inline-Marker sichtbar bleiben.
   Blockmarker (Bullet, Checkbox, Zitat) werden immer gerendert.
+- **Tabellen** zeichnet ebenfalls der Generator: Jeder Separator (Leerraum + `|` + Leerraum) wird
+  durch ein `TableGridElement` ersetzt, das so breit ist, dass die Spalten bündig stehen, und die
+  senkrechte Gitterlinie zeichnet. Die Spaltenbreiten (`GetTableLayout`) misst er pro Tabelle aus
+  dem *dargestellten* Zellinhalt (versteckte Marker weggelassen, fett/kursiv/Code in eigener
+  Schrift, Kopfzeile fett) und cacht sie pro Dokumentversion, Cursorzeile und Schriftgröße – die
+  Cursorzeile zeigt ihre Marker und ist deshalb breiter. Das Gitter ist ein Blockmarker und steht
+  auch in der Cursorzeile; nur die Trennzeile wird dort wieder zu Text (wie `---`), sonst ist
+  sie eine waagerechte Linie. Die Elemente haben, wie alle anderen, visuelle Länge =
+  Dokumentlänge, Klicks landen also richtig; der Cursor springt über einen Separator hinweg.
 - **`MarkdownBlockBackground`** (`IBackgroundRenderer`): durchgehende Fläche hinter
   Code-Blöcken, Balken links bei Zitaten, Trennlinie über die volle Breite (außer in der
   Cursorzeile, dort steht `---` als Text).
@@ -474,8 +490,8 @@ Verbindet alles mit dem `TextEditor`:
   (`revealFollowsCaret`). Nach einem Mausklick bleibt die Zeile unverändert, sonst würde sich
   der Text zwischen den Klicks eines Doppelklicks oder beim Markieren verschieben;
 - **Neuzeichnen:** AvaloniaEdit zeichnet nach einer Änderung nur die bearbeitete Zeile neu.
-  Ändert sich die Fence-Map oder wird eine Listenzeile bearbeitet (Nummern darunter ändern
-  sich), erzwingt der Controller `Redraw()`;
+  Ändert sich die Block-Map oder wird eine Listen- oder Tabellenzeile bearbeitet (Nummern
+  darunter ändern sich bzw. die Spaltenbreite aller Zeilen), erzwingt der Controller `Redraw()`;
 - **Tastatur** (Tunnel-Handler): Enter, Ctrl+Enter, Tab/Shift+Tab, Ctrl+B/I/E/K,
   Ctrl+Shift+S, Ctrl+0–3 → `MarkdownCommands`;
 - **Maus:** Rechtsklick öffnet `FormatMenu` (innerhalb der Auswahl bleibt sie erhalten, außerhalb
@@ -505,6 +521,9 @@ Rückgabe `false` heißt „nicht zuständig“ – dann greift das Standardverh
 | `ToggleTask` | Ctrl+Enter: abhaken oder Zeile zur Checkliste machen. |
 | `ToggleHeading` / `SetBlock` | Ctrl+1–3/0 und Slash-Befehle: Blockmarker ersetzen. |
 | `InsertAtCaret` | Text einfügen (z. B. `⏱ 12:34` der Stoppuhr), mit Leerzeichen davor, falls nötig. |
+| `InsertTable` | `/tabelle`: Tabelle mit zwei Spalten (Titel in der aktiven Sprache, erster markiert) und einer leeren Zeile. |
+| `TableTab` | Tab/Shift+Tab in einer Tabelle: ans Ende der nächsten/vorigen Zelle (Trennzeile übersprungen); Tab in der letzten Zelle hängt eine Zeile an. |
+| `TableEnter` | Enter in einer Tabelle: neue leere Zeile darunter (unter dem Kopf: unter der Trennzeile); Enter in leerer letzter Zeile beendet die Tabelle. |
 
 ### Menüs
 

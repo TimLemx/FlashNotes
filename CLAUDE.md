@@ -179,7 +179,7 @@ powershell -ExecutionPolicy Bypass -File tools\smoke-test.ps1   # E2E, sendet ec
 - AvaloniaEdit verschluckt Esc → Tastenhandler im **Tunnel**-Pass registrieren.
 - `TextEditor.Focus()` ist unzuverlässig → `Editor.TextArea.Focus()` auf nächstem Dispatcher-Tick.
 - AvaloniaEdit zeichnet nach Änderungen nur die betroffene Zeile neu → bei mehrzeiligen Effekten
-  (Code-Fences, Listennummern) `TextView.Redraw()` auslösen.
+  (Code-Fences, Listennummern, Tabellen-Spaltenbreiten) `TextView.Redraw()` auslösen.
 - ComboBoxen schreiben beim Neuaufbau kurz `null` zurück → in `On…Changed` ignorieren.
 - Fenstergröße nicht in `SizeChanged` speichern (feuert pro Pixel), nur im Zustand *Normal*.
 - `Cursor`-Objekte sind native Handles → statisch teilen statt pro Element erzeugen.

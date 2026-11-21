@@ -69,6 +69,7 @@
   "Help.Quote": "Zitat",
   "Help.CodeBlock": "Code-Block (bis zum nächsten ```)",
   "Help.Rule": "Trennlinie",
+  "Help.Table": "Tabelle – Tab / Shift+Tab springt zwischen Zellen, Enter fügt eine Zeile an, Enter in einer leeren letzten Zeile beendet die Tabelle",
   "Help.RightClick": "Rechtsklick",
   "Help.Note.Blocks": "/ am Zeilenanfang öffnet ein Menü mit allen Blöcken. Enter setzt Listen fort, Enter in einem leeren Punkt beendet sie, Tab / Shift+Tab rückt ein.",
   "Help.Note.Markers": "Die Zeichen bleiben sichtbar, solange du in der Zeile schreibst, und verschwinden, sobald du weitergehst.",
@@ -108,6 +109,8 @@
   "Slash.Quote": "Zitat",
   "Slash.CodeBlock": "Code-Block",
   "Slash.Rule": "Trennlinie",
+  "Slash.Table": "Tabelle",
+  "Slash.Table.Column": "Spalte {0}",
 
   "Slash.Heading1.Keywords": "h1, überschrift, titel",
   "Slash.Heading2.Keywords": "h2, überschrift",
@@ -118,6 +121,7 @@
   "Slash.Quote.Keywords": "zitat",
   "Slash.CodeBlock.Keywords": "code, block, programm",
   "Slash.Rule.Keywords": "trennlinie, linie",
+  "Slash.Table.Keywords": "tabelle, raster",
 
   "Reminder.Title": "An diese Notiz erinnern",
   "Reminder.Tip": "Erinnerung stellen",

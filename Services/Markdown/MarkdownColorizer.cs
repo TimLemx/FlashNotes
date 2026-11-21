@@ -37,6 +37,15 @@ public sealed class MarkdownColorizer : DocumentColorizingTransformer
                 Apply(start, end, el => el.TextRunProperties.SetForegroundBrush(MarkdownTheme.Muted));
                 return;
 
+            // Only visible as text on the caret line, otherwise drawn as the line below the header.
+            case MdBlock.TableDelimiter:
+                Apply(start, end, el => el.TextRunProperties.SetForegroundBrush(MarkdownTheme.Faint));
+                return;
+
+            case MdBlock.TableHeader:
+                Apply(start, end, el => SetTypeface(el, FontWeight.Bold, null));
+                break;
+
             case MdBlock.Heading:
                 var size = CurrentContext.GlobalTextRunProperties.FontRenderingEmSize * MarkdownTheme.HeadingScale(md.HeadingLevel);
                 Apply(start, end, el =>

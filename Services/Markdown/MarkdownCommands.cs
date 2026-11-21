@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
@@ -20,6 +21,9 @@ public enum MdBlockCommand
     Quote,
     CodeBlock,
     Rule,
+
+    /// <summary>Inserted via <see cref="MarkdownCommands.InsertTable"/>, not <see cref="MarkdownCommands.SetBlock"/>.</summary>
+    Table,
 }
 
 /// <summary>
@@ -467,6 +471,151 @@ public static partial class MarkdownCommands
             if (kind == MdBlockCommand.Numbered)
                 RenumberOrderedList(document, line);
         }
+    }
+
+    // ----- Tables --------------------------------------------------------------------------
+
+    /// <summary>
+    /// "/table": a table with the given column titles, a delimiter row and one empty row. The
+    /// first title is selected – typing replaces it. Text that was on the line moves below the
+    /// table, because a table needs lines of its own.
+    /// </summary>
+    public static void InsertTable(TextArea area, IReadOnlyList<string> titles, int removeFrom = -1, int removeLength = 0)
+    {
+        var document = area.Document;
+
+        using (document.RunUpdate())
+        {
+            if (removeFrom >= 0 && removeLength > 0)
+                document.Remove(removeFrom, removeLength);
+
+            var line = document.GetLineByOffset(Math.Max(0, removeFrom >= 0 ? removeFrom : area.Caret.Offset));
+            var newline = TextUtilities.GetNewLineFromDocument(document, line.LineNumber);
+            var rest = document.GetText(line).Trim();
+
+            var table = "| " + string.Join(" | ", titles) + " |" + newline
+                        + "|" + string.Concat(Enumerable.Repeat(" --- |", titles.Count)) + newline
+                        + EmptyTableRow(titles.Count);
+
+            document.Replace(line.Offset, line.Length, rest.Length == 0 ? table : table + newline + rest);
+            Select(area, line.Offset + 2, line.Offset + 2 + titles[0].Length);
+        }
+    }
+
+    /// <summary>
+    /// Tab / Shift+Tab in a table: to the end of the next / previous cell, row by row (the
+    /// delimiter row is skipped). Tab in the last cell adds a new row. <c>false</c> = not in a table.
+    /// </summary>
+    public static bool TableTab(TextArea area, bool backwards)
+    {
+        var document = area.Document;
+        var caret = area.Caret.Offset;
+        var line = document.GetLineByOffset(caret);
+        var map = MarkdownSyntax.GetBlockMap(document);
+        if (!MarkdownSyntax.IsTable(map[line.LineNumber - 1]))
+            return false;
+
+        var (first, last) = TableBounds(map, line);
+        var cells = new List<(int Start, int End)>();
+        for (var row = first; row is not null; row = row.NextLine)
+        {
+            if (map[row.LineNumber - 1] != MdBlock.TableDelimiter)
+            {
+                foreach (var cell in MarkdownSyntax.ParseLine(document, row).Cells)
+                    cells.Add((row.Offset + cell.Start, row.Offset + cell.End));
+            }
+
+            if (row == last)
+                break;
+        }
+
+        // The cell the caret is in (or right before): the first one that doesn't end before it.
+        var current = cells.FindIndex(c => c.End >= caret);
+        if (current < 0)
+            current = cells.Count;
+
+        // On the delimiter row the caret is already "before" the first body cell.
+        var onDelimiter = map[line.LineNumber - 1] == MdBlock.TableDelimiter;
+        var target = backwards ? current - 1 : onDelimiter ? current : current + 1;
+
+        area.ClearSelection();
+
+        // Shift+Tab in the very first cell: stay – but handled, Tab must not leave the editor.
+        if (target < 0)
+            return true;
+
+        if (target < cells.Count)
+        {
+            area.Caret.Offset = cells[target].End;
+            return true;
+        }
+
+        InsertTableRow(area, last, ColumnCount(document, first));
+        return true;
+    }
+
+    /// <summary>
+    /// Enter in a table: a new empty row below (a row can't be split into two lines). Enter in
+    /// an empty last row ends the table, like Enter on an empty list item. <c>false</c> = not in a table.
+    /// </summary>
+    public static bool TableEnter(TextArea area)
+    {
+        if (!area.Selection.IsEmpty)
+            return false;
+
+        var document = area.Document;
+        var line = document.GetLineByOffset(area.Caret.Offset);
+        var map = MarkdownSyntax.GetBlockMap(document);
+        var block = map[line.LineNumber - 1];
+        if (!MarkdownSyntax.IsTable(block))
+            return false;
+
+        var (first, last) = TableBounds(map, line);
+        var md = MarkdownSyntax.ParseLine(document, line);
+
+        if (block == MdBlock.TableRow && line == last && md.Cells.TrueForAll(c => c.Start == c.End))
+        {
+            document.Replace(line.Offset, line.Length, string.Empty);
+            return true;
+        }
+
+        // Below the header means below the delimiter row – otherwise the table would break apart.
+        var after = block == MdBlock.TableHeader && line.NextLine is { } delimiter ? delimiter : line;
+        InsertTableRow(area, after, ColumnCount(document, first));
+        return true;
+    }
+
+    /// <summary>Inserts an empty row below <paramref name="after"/> and puts the caret into its first cell.</summary>
+    private static void InsertTableRow(TextArea area, DocumentLine after, int columns)
+    {
+        var document = area.Document;
+        var newline = TextUtilities.GetNewLineFromDocument(document, after.LineNumber);
+        var at = after.EndOffset;
+
+        document.Insert(at, newline + EmptyTableRow(columns));
+
+        // "|  |  |": the first cell's content starts after "| ".
+        area.Caret.Offset = at + newline.Length + 2;
+    }
+
+    private static string EmptyTableRow(int columns) => "|" + string.Concat(Enumerable.Repeat("  |", Math.Max(1, columns)));
+
+    /// <summary>The header decides how many columns a new row gets.</summary>
+    private static int ColumnCount(TextDocument document, DocumentLine header) =>
+        MarkdownSyntax.ParseLine(document, header).Cells.Count;
+
+    /// <summary>Header line and last line of the table containing <paramref name="line"/>.</summary>
+    private static (DocumentLine First, DocumentLine Last) TableBounds(MdBlock[] map, DocumentLine line)
+    {
+        var first = line;
+        while (map[first.LineNumber - 1] != MdBlock.TableHeader && first.PreviousLine is { } previous)
+            first = previous;
+
+        var last = line;
+        while (last.NextLine is { } next && map[next.LineNumber - 1] is MdBlock.TableDelimiter or MdBlock.TableRow)
+            last = next;
+
+        return (first, last);
     }
 
     private static (int Start, int End) SelectionOrWord(TextArea area)

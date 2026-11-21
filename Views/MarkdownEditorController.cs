@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.Search;
 using FlashNotes.Services;
+using FlashNotes.Services.Localization;
 using FlashNotes.Services.Markdown;
 
 namespace FlashNotes.Views;
@@ -36,7 +37,7 @@ public sealed class MarkdownEditorController
     /// </summary>
     private bool revealFollowsCaret = true;
 
-    private MdBlock[] lastFenceMap = Array.Empty<MdBlock>();
+    private MdBlock[] lastBlockMap = Array.Empty<MdBlock>();
 
     /// <summary>Offset of the "/" that opened the menu; -1 = menu closed.</summary>
     private int slashOffset = -1;
@@ -158,7 +159,7 @@ public sealed class MarkdownEditorController
         formatMenu.Close();
         caretLine = -1;
         revealFollowsCaret = true;
-        lastFenceMap = editor.Document is { } doc ? MarkdownSyntax.GetFenceMap(doc) : Array.Empty<MdBlock>();
+        lastBlockMap = editor.Document is { } doc ? MarkdownSyntax.GetBlockMap(doc) : Array.Empty<MdBlock>();
         OnCaretMoved();
 
         // A different note: show its numbers right away instead of the old ones for a moment.
@@ -205,16 +206,17 @@ public sealed class MarkdownEditorController
 
         ScheduleCount();
 
-        // A new or deleted ``` changes the rendering of every line below it, but AvaloniaEdit
-        // on its own only redraws the edited line.
-        var fenceMap = MarkdownSyntax.GetFenceMap(document);
-        var fencesChanged = !fenceMap.AsSpan().SequenceEqual(lastFenceMap);
-        lastFenceMap = fenceMap;
+        // A new or deleted ``` (or a table that starts or ends) changes the rendering of every
+        // line below it, but AvaloniaEdit on its own only redraws the edited line.
+        var blockMap = MarkdownSyntax.GetBlockMap(document);
+        var blocksChanged = !blockMap.AsSpan().SequenceEqual(lastBlockMap);
+        lastBlockMap = blockMap;
 
         // Same for lists: nested items display their parent's number ("1.2."), so a change on
-        // one list line (renumbering, indenting) can change how the lines below it look.
+        // one list line (renumbering, indenting) can change how the lines below it look. And in
+        // a table a wider cell widens its column in every row.
         var caretLine = document.GetLineByOffset(editor.CaretOffset);
-        if (fencesChanged || MarkdownSyntax.ParseLine(document, caretLine).IsList)
+        if (blocksChanged || MarkdownSyntax.ParseLine(document, caretLine) is { IsList: true } or { IsTable: true })
             editor.TextArea.TextView.Redraw();
 
         if (IsSlashMenuOpen)
@@ -251,10 +253,10 @@ public sealed class MarkdownEditorController
 
         e.Handled = (e.Key, e.KeyModifiers) switch
         {
-            (Key.Enter, KeyModifiers.None) => MarkdownCommands.ContinueBlock(area),
+            (Key.Enter, KeyModifiers.None) => MarkdownCommands.TableEnter(area) || MarkdownCommands.ContinueBlock(area),
             (Key.Enter, ctrl) => Run(() => MarkdownCommands.ToggleTask(area)),
-            (Key.Tab, KeyModifiers.None) => MarkdownCommands.Indent(area, outdent: false),
-            (Key.Tab, KeyModifiers.Shift) => MarkdownCommands.Indent(area, outdent: true),
+            (Key.Tab, KeyModifiers.None) => MarkdownCommands.TableTab(area, backwards: false) || MarkdownCommands.Indent(area, outdent: false),
+            (Key.Tab, KeyModifiers.Shift) => MarkdownCommands.TableTab(area, backwards: true) || MarkdownCommands.Indent(area, outdent: true),
             (Key.B, ctrl) => Run(() => MarkdownCommands.ToggleWrap(area, "**")),
             (Key.I, ctrl) => Run(() => MarkdownCommands.ToggleWrap(area, "*")),
             (Key.E, ctrl) => Run(() => MarkdownCommands.ToggleWrap(area, "`")),
@@ -373,7 +375,7 @@ public sealed class MarkdownEditorController
         var line = document.GetLineByOffset(slash);
         var before = document.GetText(line.Offset, slash - line.Offset);
 
-        if (before.Trim().Length != 0 || MarkdownSyntax.GetFenceMap(document)[line.LineNumber - 1] != MdBlock.Paragraph)
+        if (before.Trim().Length != 0 || MarkdownSyntax.GetBlockMap(document)[line.LineNumber - 1] != MdBlock.Paragraph)
             return;
 
         slashOffset = slash;
@@ -411,7 +413,13 @@ public sealed class MarkdownEditorController
         var length = editor.CaretOffset - from;
         slashOffset = -1;
 
-        MarkdownCommands.SetBlock(editor.TextArea, command, from, length);
+        // The column titles are text in the note – written in the active language, like the
+        // color names of highlights.
+        if (command == MdBlockCommand.Table)
+            MarkdownCommands.InsertTable(editor.TextArea, [Loc.T("Slash.Table.Column", 1), Loc.T("Slash.Table.Column", 2)], from, length);
+        else
+            MarkdownCommands.SetBlock(editor.TextArea, command, from, length);
+
         editor.TextArea.Caret.BringCaretToView();
         editor.TextArea.Focus();
     }

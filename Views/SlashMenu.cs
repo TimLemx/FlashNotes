@@ -48,6 +48,7 @@ public sealed class SlashMenu
         new(MdBlockCommand.Quote, "❝", ">"),
         new(MdBlockCommand.CodeBlock, "{ }", "```"),
         new(MdBlockCommand.Rule, "—", "---"),
+        new(MdBlockCommand.Table, "▦", "| |"),
     };
 
     private readonly Popup popup;

@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -7,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 
 namespace FlashNotes.Services.Markdown;
@@ -39,10 +42,24 @@ public sealed class MarkdownElementGenerator : VisualLineElementGenerator
         Task,
         QuoteIndent,
         OrderedNumber,
+
+        /// <summary>Whitespace + <c>|</c> + whitespace between table cells: padding and a vertical grid line.</summary>
+        TableSeparator,
+
+        /// <summary>Delimiter row of a table: a horizontal line (plus a vertical one at separators).</summary>
+        TableRule,
     }
 
     /// <param name="Text">Display text for <see cref="Kind.OrderedNumber"/>.</param>
-    private readonly record struct Replacement(int Offset, int Length, Kind Kind, MdLine Line, string Text = "");
+    /// <param name="Width">Drawn width of a table element.</param>
+    /// <param name="LineX">Position of the vertical grid line within a table element; negative = none.</param>
+    private readonly record struct Replacement(int Offset, int Length, Kind Kind, MdLine Line, string Text = "", double Width = 0, double LineX = -1);
+
+    /// <summary>Column widths of a table and the width of every cell's content, per line number.</summary>
+    private sealed record TableLayout(double[] Columns, Dictionary<int, double[]> Content);
+
+    /// <summary>Space between a cell's content and the grid line, relative to the font size.</summary>
+    private const double CellPadding = 0.6;
 
     /// <summary>
     /// Shared by every checkbox: elements are rebuilt on each redraw, and a <see cref="Cursor"/>
@@ -54,6 +71,14 @@ public sealed class MarkdownElementGenerator : VisualLineElementGenerator
 
     private readonly List<Replacement> replacements = new();
     private int cachedLineOffset = -1;
+
+    // Table layouts per header line number. Valid for one document version, caret line and font
+    // size: the caret line shows its markers, which makes its cells – and so the columns – wider.
+    private readonly Dictionary<int, TableLayout> tableLayouts = new();
+    private TextDocument? layoutDocument;
+    private ITextSourceVersion? layoutVersion;
+    private int layoutCaretLine = -2;
+    private double layoutEmSize;
 
     /// <summary>1-based line number of the caret. -1 = no line excluded.</summary>
     public int CaretLine { get; set; } = -1;
@@ -88,8 +113,15 @@ public sealed class MarkdownElementGenerator : VisualLineElementGenerator
             Kind.QuoteIndent => new ReplacementTextElement(" ", match.Length),
             Kind.Task => CreateCheckbox(match),
             Kind.OrderedNumber => new ReplacementTextElement(match.Text, match.Length),
+            Kind.TableSeparator or Kind.TableRule => CreateTableElement(match),
             _ => null,
         };
+    }
+
+    private TableGridElement CreateTableElement(Replacement r)
+    {
+        var (height, baseline) = MeasureTextLine(CurrentContext.GlobalTextRunProperties);
+        return new TableGridElement(r.Length, r.Width, r.LineX, r.Kind == Kind.TableRule, height, baseline);
     }
 
     // ----- Elements whose visual length equals their document length ------------------------
@@ -129,6 +161,48 @@ public sealed class MarkdownElementGenerator : VisualLineElementGenerator
         public override double Baseline => layout.Baseline;
 
         public override void Draw(DrawingContext drawingContext, Point origin) => layout.Draw(drawingContext, origin);
+    }
+
+    /// <summary>
+    /// A piece of the table grid: replaces the characters between two cells (or the <c>---</c>
+    /// of the delimiter row) with empty space of a computed width, so the columns line up,
+    /// and draws the grid line in it. Visual length = document length, like above.
+    /// </summary>
+    private sealed class TableGridElement(int length, double width, double lineX, bool horizontal, double height, double baseline)
+        : VisualLineElement(length, length)
+    {
+        public override TextRun CreateTextRun(int startVisualColumn, ITextRunConstructionContext context) =>
+            new TableGridRun(VisualLength, TextRunProperties, width, lineX, horizontal, height, baseline);
+    }
+
+    private sealed class TableGridRun(int length, TextRunProperties properties, double width, double lineX, bool horizontal, double height, double baseline)
+        : DrawableTextRun
+    {
+        public override int Length => length;
+
+        public override TextRunProperties Properties => properties;
+
+        public override Size Size => new(width, height);
+
+        public override double Baseline => baseline;
+
+        public override void Draw(DrawingContext drawingContext, Point origin)
+        {
+            var pen = new Pen(MarkdownTheme.Rule, 1);
+
+            // +0.5 on a whole pixel: a 1px line exactly on the pixel grid instead of a blurry 2px one.
+            if (lineX >= 0)
+            {
+                var x = Math.Round(origin.X + lineX) + 0.5;
+                drawingContext.DrawLine(pen, new Point(x, origin.Y), new Point(x, origin.Y + height));
+            }
+
+            if (horizontal)
+            {
+                var y = Math.Round(origin.Y + height / 2) + 0.5;
+                drawingContext.DrawLine(pen, new Point(origin.X, y), new Point(origin.X + width, y));
+            }
+        }
     }
 
     /// <summary>Like <see cref="InlineObjectElement"/>, but spanning all replaced characters.</summary>
@@ -184,6 +258,35 @@ public sealed class MarkdownElementGenerator : VisualLineElementGenerator
                     replacements.Add(new Replacement(start + md.MarkerStart, length, Kind.OrderedNumber, md, path + md.OrderedDelimiter));
                 }
                 break;
+
+            // The grid is a block marker – drawn on the caret line too, so the row doesn't jump
+            // while typing in it. Only the delimiter row turns back into text there, like "---".
+            case MdBlock.TableHeader or MdBlock.TableRow:
+            {
+                var layout = GetTableLayout(document, line);
+                if (layout.Content.TryGetValue(line.LineNumber, out var content))
+                    AddTableSeparators(start, md, layout, content, Kind.TableSeparator);
+                break;
+            }
+
+            case MdBlock.TableDelimiter when !onCaretLine:
+            {
+                var layout = GetTableLayout(document, line);
+                var content = new double[md.Cells.Count];
+                for (var k = 0; k < md.Cells.Count; k++)
+                {
+                    var cell = md.Cells[k];
+                    var width = k < layout.Columns.Length ? layout.Columns[k] : 0;
+                    if (cell.End > cell.Start)
+                    {
+                        content[k] = width;
+                        replacements.Add(new Replacement(start + cell.Start, cell.End - cell.Start, Kind.TableRule, md, Width: width));
+                    }
+                }
+
+                AddTableSeparators(start, md, layout, content, Kind.TableRule);
+                break;
+            }
         }
 
         if (!onCaretLine)
@@ -194,6 +297,167 @@ public sealed class MarkdownElementGenerator : VisualLineElementGenerator
 
         replacements.Sort((a, b) => a.Offset.CompareTo(b.Offset));
         return replacements;
+    }
+
+    // ----- Tables ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// One element per separator: padding after the previous cell's content up to its column
+    /// width, the grid line, padding before the next cell. <paramref name="content"/> holds the
+    /// drawn width of each cell's content.
+    /// </summary>
+    private void AddTableSeparators(int start, MdLine md, TableLayout layout, double[] content, Kind kind)
+    {
+        var pad = CurrentContext.GlobalTextRunProperties.FontRenderingEmSize * CellPadding;
+
+        for (var k = 0; k < md.Separators.Count; k++)
+        {
+            var separator = md.Separators[k];
+            if (separator.Length == 0)
+                continue;
+
+            // What's left of the previous column after its content.
+            var rest = k > 0 && k - 1 < layout.Columns.Length && k - 1 < content.Length
+                ? Math.Max(0, layout.Columns[k - 1] - content[k - 1])
+                : 0;
+
+            double width;
+            double lineX;
+            if (k == 0)
+            {
+                (lineX, width) = (0, pad);
+            }
+            else if (k < md.Cells.Count)
+            {
+                (lineX, width) = (rest + pad, rest + 2 * pad);
+            }
+            else if (separator.HasPipe)
+            {
+                (lineX, width) = (rest + pad, rest + pad + 1);
+            }
+            else
+            {
+                // Row without a closing "|": only trailing whitespace, no right border.
+                replacements.Add(new Replacement(start + separator.Start, separator.Length, Kind.Hide, md));
+                continue;
+            }
+
+            replacements.Add(new Replacement(start + separator.Start, separator.Length, kind, md, Width: width, LineX: lineX));
+        }
+    }
+
+    /// <summary>Column widths of the table containing <paramref name="line"/> – computed once per redraw state.</summary>
+    private TableLayout GetTableLayout(TextDocument document, DocumentLine line)
+    {
+        var properties = CurrentContext.GlobalTextRunProperties;
+        if (!ReferenceEquals(document, layoutDocument) || !ReferenceEquals(document.Version, layoutVersion)
+            || CaretLine != layoutCaretLine || !properties.FontRenderingEmSize.Equals(layoutEmSize))
+        {
+            tableLayouts.Clear();
+            layoutDocument = document;
+            layoutVersion = document.Version;
+            layoutCaretLine = CaretLine;
+            layoutEmSize = properties.FontRenderingEmSize;
+        }
+
+        var map = MarkdownSyntax.GetBlockMap(document);
+        var header = line;
+        while (map[header.LineNumber - 1] != MdBlock.TableHeader && header.PreviousLine is { } previous)
+            header = previous;
+
+        if (tableLayouts.TryGetValue(header.LineNumber, out var cached))
+            return cached;
+
+        var columns = new List<double>();
+        var content = new Dictionary<int, double[]>();
+
+        for (var row = header; row is not null; row = row.NextLine)
+        {
+            var block = map[row.LineNumber - 1];
+            if (!MarkdownSyntax.IsTable(block) || (block == MdBlock.TableHeader && row != header))
+                break;
+
+            if (block == MdBlock.TableDelimiter)
+                continue;
+
+            var md = MarkdownSyntax.ParseLine(document, row);
+            var text = document.GetText(row);
+            var widths = new double[md.Cells.Count];
+
+            for (var k = 0; k < widths.Length; k++)
+            {
+                widths[k] = MeasureCell(text, md, md.Cells[k], row.LineNumber == CaretLine, block == MdBlock.TableHeader, properties);
+                if (k == columns.Count)
+                    columns.Add(0);
+                columns[k] = Math.Max(columns[k], widths[k]);
+            }
+
+            content[row.LineNumber] = widths;
+        }
+
+        // An empty column stays wide enough to click into.
+        var minimum = properties.FontRenderingEmSize * 2;
+        var layout = new TableLayout(columns.Select(c => Math.Max(c, minimum)).ToArray(), content);
+        tableLayouts[header.LineNumber] = layout;
+        return layout;
+    }
+
+    /// <summary>
+    /// Width of a cell's content as <see cref="MarkdownColorizer"/> draws it: hidden markers left
+    /// out (unless revealed on the caret line), bold/italic/code in their own font.
+    /// </summary>
+    private static double MeasureCell(string text, MdLine md, MdTableCell cell, bool revealMarkers, bool header, TextRunProperties properties)
+    {
+        var width = 0.0;
+        var run = new StringBuilder();
+        var runStyle = MdStyle.None;
+
+        for (var i = cell.Start; i < cell.End; i++)
+        {
+            var style = MdStyle.None;
+            var hidden = false;
+            foreach (var span in md.Spans)
+            {
+                if (i < span.Start || i >= span.Start + span.Length)
+                    continue;
+
+                if (span.Style == MdStyle.Marker)
+                    hidden |= !revealMarkers;
+                else
+                    style |= span.Style & (MdStyle.Bold | MdStyle.Italic | MdStyle.Code);
+            }
+
+            if (hidden)
+                continue;
+
+            if (run.Length > 0 && style != runStyle)
+            {
+                width += MeasureRun(run.ToString(), runStyle, header, properties);
+                run.Clear();
+            }
+
+            runStyle = style;
+            run.Append(text[i]);
+        }
+
+        if (run.Length > 0)
+            width += MeasureRun(run.ToString(), runStyle, header, properties);
+
+        return width;
+    }
+
+    private static double MeasureRun(string text, MdStyle style, bool header, TextRunProperties properties)
+    {
+        var current = properties.Typeface;
+        var code = style.HasFlag(MdStyle.Code);
+        var typeface = new Typeface(
+            code ? MarkdownTheme.Monospace : current.FontFamily,
+            style.HasFlag(MdStyle.Italic) ? FontStyle.Italic : current.Style,
+            header || style.HasFlag(MdStyle.Bold) ? FontWeight.Bold : current.Weight);
+        var size = properties.FontRenderingEmSize * (code ? 0.93 : 1);
+
+        using var layout = new TextLayout(text, typeface, size, foreground: null);
+        return layout.WidthIncludingTrailingWhitespace;
     }
 
     /// <summary>Nested lists alternate the symbol like in Notion: •, ◦, ▪.</summary>

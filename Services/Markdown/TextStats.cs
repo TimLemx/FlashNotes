@@ -11,7 +11,7 @@ public readonly record struct TextCount(int Words, int Characters);
 /// Counts what the reader sees, not the Markdown source: <c>**bold**</c> is one word with four
 /// characters, a <c>- [ ] </c> checkbox or a <c>#</c> isn't counted. The text without control
 /// characters comes from <see cref="MarkdownSyntax.ToPlainText"/>; lines inside a code block are
-/// counted as they are, the <c>```</c> lines not at all.
+/// counted as they are, the <c>```</c> lines and a table's <c>| --- |</c> row not at all.
 /// </summary>
 public static class TextStats
 {
@@ -21,14 +21,14 @@ public static class TextStats
         start = Math.Clamp(start, 0, document.TextLength);
         end = Math.Clamp(end, start, document.TextLength);
 
-        var fenceMap = MarkdownSyntax.GetFenceMap(document);
+        var blockMap = MarkdownSyntax.GetBlockMap(document);
         var words = 0;
         var characters = 0;
 
         for (var line = document.GetLineByOffset(start); line is not null && line.Offset <= end; line = line.NextLine)
         {
-            var block = fenceMap[line.LineNumber - 1];
-            if (block == MdBlock.Fence)
+            var block = blockMap[line.LineNumber - 1];
+            if (block is MdBlock.Fence or MdBlock.TableDelimiter)
                 continue;
 
             var from = Math.Max(start, line.Offset);
@@ -37,7 +37,14 @@ public static class TextStats
                 continue;
 
             var text = document.GetText(from, to - from);
-            var visible = block == MdBlock.Code ? text : MarkdownSyntax.ToPlainText(text);
+            var visible = block switch
+            {
+                MdBlock.Code => text,
+
+                // The pipes are drawn as grid lines, not as characters.
+                MdBlock.TableHeader or MdBlock.TableRow => MarkdownSyntax.ToPlainText(text.Replace('|', ' ')),
+                _ => MarkdownSyntax.ToPlainText(text),
+            };
 
             words += CountWords(visible);
             characters += new StringInfo(visible).LengthInTextElements;

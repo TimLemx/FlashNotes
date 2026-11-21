@@ -88,6 +88,7 @@ verschwindet. Keine Vorschau, kein Umschalten. Gespeichert wird trotzdem reiner 
 | `> Zitat` | Balken links, kursiv | |
 | ```` ``` ```` … ```` ``` ```` | Code-Block | |
 | `---` | Trennlinie | |
+| `\| a \| b \|` + Zeile `\| --- \| --- \|` | Tabelle mit fetter Kopfzeile, Spalten bündig | `/tabelle` |
 
 Dazu wie in Bear/Notion:
 
@@ -95,6 +96,10 @@ Dazu wie in Bear/Notion:
   Pfeiltasten + Enter wählen.
 - **Enter** in einer Liste beginnt den nächsten Punkt, Enter in einem *leeren* Punkt beendet sie.
 - **Tab / Shift+Tab** rückt Listenpunkte ein und aus.
+- **In Tabellen** springt Tab / Shift+Tab zur nächsten / vorigen Zelle, Tab in der letzten Zelle
+  legt eine neue Zeile an. Enter fügt eine leere Zeile darunter ein, Enter in einer leeren letzten
+  Zeile beendet die Tabelle. Jede Tabellenzeile muss mit `|` beginnen; gespeichert wird normales
+  Markdown, wie es auch GitHub versteht.
 - **`Ctrl+B` & Co. ohne Auswahl** formatieren das Wort unter dem Cursor; nochmal drücken entfernt es.
 - **Rechtsklick** öffnet ein Formatmenü mit Textmarker-Farben und Zwischenablage.
 - **`Ctrl+F` / `Ctrl+H`** suchen bzw. ersetzen.

@@ -72,6 +72,7 @@
   "Help.Quote": "Quote",
   "Help.CodeBlock": "Code block (up to the next ```)",
   "Help.Rule": "Divider",
+  "Help.Table": "Table – Tab / Shift+Tab jumps between cells, Enter adds a row, Enter on an empty last row ends the table",
   "Help.RightClick": "Right-click",
   "Help.Note.Blocks": "/ at the start of a line opens a menu with all blocks. Enter continues lists, Enter on an empty item ends them, Tab / Shift+Tab indents.",
   "Help.Note.Markers": "The characters stay visible while you type in a line and disappear as soon as you move on.",
@@ -113,6 +114,9 @@
   "Slash.Quote": "Quote",
   "Slash.CodeBlock": "Code block",
   "Slash.Rule": "Divider",
+  "Slash.Table": "Table",
+  // Column titles of a new table – text in the note, written in the active language.
+  "Slash.Table.Column": "Column {0}",
 
   // Extra search words for the "/" menu, comma-separated. Like the color names, the words of
   // ALL languages are understood – "/todo" finds the checklist whatever language is active.
@@ -125,6 +129,7 @@
   "Slash.Quote.Keywords": "quote",
   "Slash.CodeBlock.Keywords": "code, block",
   "Slash.Rule.Keywords": "divider, hr, line",
+  "Slash.Table.Keywords": "table, grid",
 
   "Reminder.Title": "Remind me about this note",
   "Reminder.Tip": "Set a reminder",

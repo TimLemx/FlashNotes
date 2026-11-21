@@ -43,6 +43,7 @@ public partial class HelpPanel : OverlayPanel
             new("> Text", Loc.T("Help.Quote")),
             new("```", Loc.T("Help.CodeBlock")),
             new("---", Loc.T("Help.Rule")),
+            new("| a | b |", Loc.T("Help.Table"), "Tab"),
         };
     }
 }

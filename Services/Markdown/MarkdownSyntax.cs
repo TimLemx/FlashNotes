@@ -24,6 +24,15 @@ public enum MdBlock
 
     /// <summary>A line inside a code block – nothing is interpreted here.</summary>
     Code,
+
+    /// <summary>First line of a table: <c>| a | b |</c>, directly followed by a delimiter row.</summary>
+    TableHeader,
+
+    /// <summary>The <c>| --- | --- |</c> line below the table header.</summary>
+    TableDelimiter,
+
+    /// <summary>A body row of a table – every <c>|</c> line after the delimiter row.</summary>
+    TableRow,
 }
 
 [Flags]
@@ -60,6 +69,18 @@ public readonly record struct MdSpan(int Start, int Length, MdStyle Style, MdCol
 
 /// <summary>A link together with its entire Markdown range (for Ctrl+click).</summary>
 public readonly record struct MdLink(int Start, int Length, string Url);
+
+/// <summary>
+/// Content of a table cell without the surrounding whitespace (offsets within the line).
+/// An empty cell has <c>Start == End</c>, one space after its <c>|</c> – typing there gives <c>| x |</c>.
+/// </summary>
+public readonly record struct MdTableCell(int Start, int End);
+
+/// <summary>
+/// What lies before, between and after the cells: whitespace, <c>|</c>, whitespace. The last one
+/// has <c>HasPipe = false</c> if the row doesn't end with a <c>|</c> (then it is only trailing whitespace).
+/// </summary>
+public readonly record struct MdTableSeparator(int Start, int Length, bool HasPipe);
 
 /// <summary>Result of <see cref="MarkdownSyntax.Parse"/> for exactly one line.</summary>
 public sealed class MdLine
@@ -100,6 +121,14 @@ public sealed class MdLine
     public List<MdLink> Links { get; } = new();
 
     public bool IsList => Block is MdBlock.Bullet or MdBlock.Ordered or MdBlock.Task;
+
+    /// <summary>Cells of a table line, left to right (empty for every other line).</summary>
+    public List<MdTableCell> Cells { get; } = new();
+
+    /// <summary>For a table line: <see cref="Cells"/>.Count + 1 separators, the first one before the first cell.</summary>
+    public List<MdTableSeparator> Separators { get; } = new();
+
+    public bool IsTable => MarkdownSyntax.IsTable(Block);
 }
 
 /// <summary>
@@ -108,8 +137,8 @@ public sealed class MdLine
 /// rendering (<see cref="MarkdownColorizer"/>, <see cref="MarkdownElementGenerator"/>),
 /// editing commands (<see cref="MarkdownCommands"/>) and tab titles all use the same source.
 ///
-/// The only structure spanning multiple lines are code blocks (<c>```</c>); those are provided
-/// by <see cref="GetFenceMap"/> once per document version for the whole document.
+/// The only structures spanning multiple lines are code blocks (<c>```</c>) and tables; those are
+/// provided by <see cref="GetBlockMap"/> once per document version for the whole document.
 /// </summary>
 public static partial class MarkdownSyntax
 {
@@ -156,6 +185,14 @@ public static partial class MarkdownSyntax
 
     [GeneratedRegex(@"^[ \t]*(```|~~~)", RegexOptions.CultureInvariant)]
     private static partial Regex FenceRx();
+
+    /// <summary>A table line starts with <c>|</c> – the leading pipe is required, unlike on GitHub,
+    /// so a paragraph containing a <c>|</c> never turns into a table while typing.</summary>
+    [GeneratedRegex(@"^ {0,3}\|", RegexOptions.CultureInvariant)]
+    private static partial Regex TableLineRx();
+
+    [GeneratedRegex(@"^ {0,3}\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex TableDelimiterRx();
 
     [GeneratedRegex(@"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", RegexOptions.CultureInvariant)]
     private static partial Regex CodeRx();
@@ -234,14 +271,32 @@ public static partial class MarkdownSyntax
 
     public const string HighlightClose = "==";
 
-    /// <summary>Parses a single line. <paramref name="fence"/> comes from <see cref="GetFenceMap"/>.</summary>
-    public static MdLine Parse(string text, MdBlock fence = MdBlock.Paragraph)
+    /// <summary>Header, delimiter or body row of a table.</summary>
+    public static bool IsTable(MdBlock block) => block is MdBlock.TableHeader or MdBlock.TableDelimiter or MdBlock.TableRow;
+
+    /// <summary>
+    /// Parses a single line. <paramref name="context"/> comes from <see cref="GetBlockMap"/>: whether
+    /// the line is part of a code block or a table can't be seen from the line alone.
+    /// </summary>
+    public static MdLine Parse(string text, MdBlock context = MdBlock.Paragraph)
     {
         var md = new MdLine();
 
-        if (fence is MdBlock.Fence or MdBlock.Code)
+        if (context is MdBlock.Fence or MdBlock.Code)
         {
-            md.Block = fence;
+            md.Block = context;
+            return md;
+        }
+
+        if (IsTable(context))
+        {
+            md.Block = context;
+            ParseTableCells(text, md);
+
+            // Cells may be formatted; the "---" of the delimiter row is not.
+            if (context != MdBlock.TableDelimiter)
+                ParseInline(text, md);
+
             return md;
         }
 
@@ -298,11 +353,62 @@ public static partial class MarkdownSyntax
         var cache = GetCache(document);
         if (!cache.Lines.TryGetValue(line.LineNumber, out var md))
         {
-            md = Parse(document.GetText(line), cache.FenceMap[line.LineNumber - 1]);
+            md = Parse(document.GetText(line), cache.BlockMap[line.LineNumber - 1]);
             cache.Lines[line.LineNumber] = md;
         }
 
         return md;
+    }
+
+    /// <summary>
+    /// Splits a table line at every <c>|</c> not escaped as <c>\|</c>. Whitespace around a cell's
+    /// content belongs to the separators – the editor draws those as the grid.
+    /// </summary>
+    private static void ParseTableCells(string text, MdLine md)
+    {
+        var pipes = new List<int>();
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '|' && (i == 0 || text[i - 1] != '\\'))
+                pipes.Add(i);
+        }
+
+        if (pipes.Count == 0)
+            return;
+
+        for (var k = 0; k < pipes.Count; k++)
+        {
+            var segmentStart = pipes[k] + 1;
+            var segmentEnd = k + 1 < pipes.Count ? pipes[k + 1] : text.Length;
+
+            var start = segmentStart;
+            while (start < segmentEnd && char.IsWhiteSpace(text[start]))
+                start++;
+            var end = segmentEnd;
+            while (end > start && char.IsWhiteSpace(text[end - 1]))
+                end--;
+
+            if (start == end)
+            {
+                // Nothing after the last pipe: it closes the row instead of opening a cell.
+                if (k + 1 == pipes.Count)
+                    break;
+
+                start = end = Math.Min(segmentStart + 1, segmentEnd);
+            }
+
+            md.Cells.Add(new MdTableCell(start, end));
+        }
+
+        var closed = md.Cells.Count == pipes.Count - 1;
+        var previousEnd = 0;
+        foreach (var cell in md.Cells)
+        {
+            md.Separators.Add(new MdTableSeparator(previousEnd, cell.Start - previousEnd, HasPipe: true));
+            previousEnd = cell.End;
+        }
+
+        md.Separators.Add(new MdTableSeparator(previousEnd, text.Length - previousEnd, closed));
     }
 
     private static void SetListMarker(MdLine md, Match match)
@@ -458,13 +564,13 @@ public static partial class MarkdownSyntax
         return sb.ToString().Trim();
     }
 
-    // ----- Cache and code blocks -----------------------------------------------------------
+    // ----- Cache, code blocks and tables ---------------------------------------------------
 
     /// <summary>Everything that only needs to be computed once per document version.</summary>
     private sealed class DocumentCache
     {
         public ITextSourceVersion? Version;
-        public MdBlock[] FenceMap = Array.Empty<MdBlock>();
+        public MdBlock[] BlockMap = Array.Empty<MdBlock>();
         public readonly Dictionary<int, MdLine> Lines = new();
     }
 
@@ -474,48 +580,80 @@ public static partial class MarkdownSyntax
     {
         var cache = Caches.GetOrCreateValue(document);
         var version = document.Version;
-        if (cache.Version is not null && ReferenceEquals(cache.Version, version) && cache.FenceMap.Length == document.LineCount)
+        if (cache.Version is not null && ReferenceEquals(cache.Version, version) && cache.BlockMap.Length == document.LineCount)
             return cache;
 
         cache.Version = version;
-        cache.FenceMap = BuildFenceMap(document);
+        cache.BlockMap = BuildBlockMap(document);
         cache.Lines.Clear();
         return cache;
     }
 
     /// <summary>
-    /// Per line (index = line number - 1): <see cref="MdBlock.Fence"/> for a <c>```</c> line,
-    /// <see cref="MdBlock.Code"/> inside a block, otherwise <see cref="MdBlock.Paragraph"/>.
-    /// An unclosed block extends to the end of the document, like on GitHub.
+    /// The blocks spanning several lines, per line (index = line number - 1):
+    /// <see cref="MdBlock.Fence"/> for a <c>```</c> line, <see cref="MdBlock.Code"/> inside a code
+    /// block, <see cref="MdBlock.TableHeader"/> / <see cref="MdBlock.TableDelimiter"/> /
+    /// <see cref="MdBlock.TableRow"/> for tables, otherwise <see cref="MdBlock.Paragraph"/>.
+    /// An unclosed code block extends to the end of the document, like on GitHub. A table starts
+    /// with a <c>|</c> line followed by a delimiter row and ends at the first line without a
+    /// leading <c>|</c>.
     /// </summary>
-    public static MdBlock[] GetFenceMap(TextDocument document) => GetCache(document).FenceMap;
+    public static MdBlock[] GetBlockMap(TextDocument document) => GetCache(document).BlockMap;
 
-    private static MdBlock[] BuildFenceMap(TextDocument document)
+    private static MdBlock[] BuildBlockMap(TextDocument document)
     {
         var map = new MdBlock[document.LineCount];
         string? openFence = null;
+        var inTable = false;
 
         foreach (var line in document.Lines)
         {
             var index = line.LineNumber - 1;
-            var match = FenceRx().Match(document.GetText(line));
+            var text = document.GetText(line);
+            var match = FenceRx().Match(text);
 
-            if (openFence is null)
+            if (openFence is not null)
             {
-                if (match.Success)
+                if (match.Success && match.Groups[1].Value == openFence)
                 {
-                    openFence = match.Groups[1].Value;
+                    openFence = null;
                     map[index] = MdBlock.Fence;
                 }
+                else
+                {
+                    map[index] = MdBlock.Code;
+                }
+
+                continue;
             }
-            else if (match.Success && match.Groups[1].Value == openFence)
+
+            if (match.Success)
             {
-                openFence = null;
+                openFence = match.Groups[1].Value;
                 map[index] = MdBlock.Fence;
+                inTable = false;
+                continue;
             }
-            else
+
+            if (inTable && TableLineRx().IsMatch(text))
             {
-                map[index] = MdBlock.Code;
+                map[index] = MdBlock.TableRow;
+                continue;
+            }
+
+            inTable = false;
+
+            // Marked one line ahead by the header below.
+            if (map[index] == MdBlock.TableDelimiter)
+            {
+                inTable = true;
+                continue;
+            }
+
+            if (TableLineRx().IsMatch(text) && line.NextLine is { } next && TableDelimiterRx().IsMatch(document.GetText(next)))
+            {
+                map[index] = MdBlock.TableHeader;
+                map[index + 1] = MdBlock.TableDelimiter;
             }
         }
 
