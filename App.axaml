@@ -149,12 +149,14 @@
             <Setter Property="Padding" Value="4" />
         </Style>
 
-        <!-- Inactive tab: unobtrusive, lies flat in the track. Deliberately without transitions:
+        <!-- Inactive tab: a faint card of its own (the translucent hover tint), so the space kept
+             free for the hover star reads as padding inside the tab, not as a gap between tabs.
+             Hovering adds the same tint once more on top. Deliberately without transitions:
              a brush transition from Transparent (= transparent white) to the card color passes
              through a lighter shade, so every tab switch via Ctrl+Tab made both tabs flash. The
              selection switches instantly; only the hover layer below fades. -->
         <Style Selector="Border.tabItem">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource FlashHover}" />
             <Setter Property="CornerRadius" Value="8" />
         </Style>
         <Style Selector="Border.tabItem TextBlock">

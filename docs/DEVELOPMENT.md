@@ -388,7 +388,9 @@ Weitere Tab-Regeln (`MainWindowViewModel`):
 - **Tab-Optik ohne Farbübergänge:** Auswahl wechselt sofort; nur die Hover-Ebene
   (`Border.tabHover`) blendet per Opacity. Eine `BrushTransition` von `Transparent` (transparentes
   *Weiß*) zur Kartenfarbe läuft über einen helleren Zwischenton – jeder Wechsel per `Ctrl+Tab`
-  ließ die Tabs aufblitzen.
+  ließ die Tabs aufblitzen. Inaktive Tabs tragen dauerhaft den halbtransparenten Hover-Ton
+  (`FlashHover`) als eigene Karte – sonst wirkte der für den Stern freigehaltene Platz wie eine
+  Lücke zwischen den Tabs. Beim Hovern liegt derselbe Ton ein zweites Mal darüber.
 - `LastNoteId` wird bei jedem Tab-Wechsel gespeichert, damit der nächste Start dort weitermacht.
 - Der Tab-Titel ist die erste Zeile mit Text ohne Markdown-Zeichen
   (`MarkdownSyntax.ToPlainText`), gekürzt auf 54 Zeichen.
