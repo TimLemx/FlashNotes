@@ -176,7 +176,7 @@
                 <TextBlock Classes="caption" Text="{Binding StatusText}" VerticalAlignment="Center" />
                 <!-- Word/character count: of the note, or of the selection while there is one. -->
                 <TextBlock Grid.Column="1" Classes="caption" Text="{Binding CounterText}" VerticalAlignment="Center"
-                           Margin="16,0,0,0" />
+                           Margin="40,0,0,0" />
                 <TextBlock Grid.Column="2" Classes="caption" Text="{Binding FooterHint}" VerticalAlignment="Center"
                            HorizontalAlignment="Right"
                            TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
