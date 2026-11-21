@@ -54,6 +54,7 @@ Einstellungen *Mit Windows starten* ein – dann startet es unsichtbar im Tray.
 | --- | --- |
 | Fenster ein-/ausblenden | `Ctrl+Shift+Space` (global). Liegt das Fenster offen hinter einer anderen App, holt der Hotkey es nach vorne. |
 | Neue Notiz (neuer Tab) | `Ctrl+N` oder `＋` neben der Tab-Leiste |
+| Zur nächsten Notiz wechseln | `Ctrl+Tab` – ein Tab nach rechts, nach dem letzten wieder zum ersten |
 | Notiz schließen | `Ctrl+W` oder `✕` auf dem Tab (die Notiz wandert in den Papierkorb-Ordner, siehe unten) |
 | Ausblenden | `Esc`, Minimieren-Button oder Klick auf das Tray-Symbol |
 | Fenster verschieben / maximieren | Kopfzeile ziehen / doppelklicken |

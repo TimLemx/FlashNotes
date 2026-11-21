@@ -75,7 +75,26 @@ public partial class MainWindow : Window
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         // While recording a hotkey, every key (including Esc) belongs to the HotKeyRecorder.
-        if (e.Key != Key.Escape || viewModel.Settings.IsRecordingHotKey)
+        if (viewModel.Settings.IsRecordingHotKey)
+            return;
+
+        // Ctrl+Tab here instead of a KeyBinding: the tunnel pass runs before the editor's own Tab
+        // handling and before Avalonia's focus navigation, which would otherwise move the focus
+        // out of the editor. Not while an overlay covers the editor – switching notes behind it
+        // would happen unseen.
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            if (!viewModel.Settings.IsOpen && !viewModel.IsHelpOpen)
+            {
+                CloseHeaderMenus();
+                viewModel.SelectNextNote();
+            }
+
+            return;
+        }
+
+        if (e.Key != Key.Escape)
             return;
 
         e.Handled = true;

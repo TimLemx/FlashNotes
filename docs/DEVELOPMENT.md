@@ -369,6 +369,11 @@ Weitere Tab-Regeln (`MainWindowViewModel`):
 
 - `NewNote()` öffnet keine zweite leere Notiz, sondern wechselt zu einer vorhandenen leeren.
 - Es bleibt immer mindestens ein Tab offen.
+- `Ctrl+Tab` (`SelectNextNote`) wechselt zyklisch einen Tab nach rechts. Abgefangen wird das im
+  Tunnel-Handler `MainWindow.OnPreviewKeyDown`, nicht per `KeyBinding` – so kommt er vor der
+  Tab-Behandlung des Editors und vor Avalonias Fokus-Navigation, die den Fokus sonst aus dem
+  Editor schieben würde. Solange ein Overlay
+  offen ist, passiert nichts.
 - `LastNoteId` wird bei jedem Tab-Wechsel gespeichert, damit der nächste Start dort weitermacht.
 - Der Tab-Titel ist die erste Zeile mit Text ohne Markdown-Zeichen
   (`MarkdownSyntax.ToPlainText`), gekürzt auf 54 Zeichen.

@@ -129,6 +129,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
             CloseTab(SelectedNote);
     }
 
+    /// <summary>
+    /// Ctrl+Tab: the tab to the right, after the last one back to the first – like in a browser.
+    /// Keeps writing in the editor of the new tab.
+    /// </summary>
+    public void SelectNextNote()
+    {
+        if (Notes.Count == 0)
+            return;
+
+        var index = SelectedNote is null ? -1 : Notes.IndexOf(SelectedNote);
+        SelectedNote = Notes[(index + 1) % Notes.Count];
+        EditorFocusRequested?.Invoke();
+    }
+
     [RelayCommand]
     private void OpenHelp()
     {
