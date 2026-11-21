@@ -229,7 +229,8 @@ bearbeiten lassen.
   "text": "# Einkauf\n- [ ] Milch",
   "createdUtc": "2026-11-16T08:00:00+00:00",
   "modifiedUtc": "2026-11-16T08:05:12+00:00",
-  "reminderUtc": null
+  "reminderUtc": null,
+  "pinned": false
 }
 ```
 
@@ -374,6 +375,13 @@ Weitere Tab-Regeln (`MainWindowViewModel`):
   Tab-Behandlung des Editors und vor Avalonias Fokus-Navigation, die den Fokus sonst aus dem
   Editor schieben würde. Solange ein Overlay
   offen ist, passiert nichts.
+- **Angeheftete Notizen** (`NoteRecord.Pinned`) stehen links: beim Laden zuerst sortiert, beim
+  Umschalten (`TogglePin`, Rechtsklick-Menü am Tab oder `Ctrl+Shift+P`) per `Notes.Move` ans
+  Ende der angehefteten Gruppe bzw. zurück an ihren Platz nach Erstellungsdatum. Sie haben kein
+  `✕`, `Ctrl+W` und `CloseTab` greifen nicht. Weil die ListBox beim Verschieben die Auswahl kurz
+  auf `null` setzen kann, tauscht `MainWindow` das Editor-Dokument bei `null` erst auf dem
+  nächsten Dispatcher-Tick – sonst sprünge der Cursor der gerade bearbeiteten Notiz an den Anfang.
+  Das Tab-Menü hängt in `CloseHeaderMenus` (Esc, Ausblenden).
 - `LastNoteId` wird bei jedem Tab-Wechsel gespeichert, damit der nächste Start dort weitermacht.
 - Der Tab-Titel ist die erste Zeile mit Text ohne Markdown-Zeichen
   (`MarkdownSyntax.ToPlainText`), gekürzt auf 54 Zeichen.

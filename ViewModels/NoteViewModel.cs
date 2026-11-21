@@ -73,6 +73,25 @@ public sealed class NoteViewModel : ObservableObject
 
     public bool HasReminder => Reminder is not null;
 
+    /// <summary>Pinned: always on the left, no ✕, Ctrl+W does nothing. Saved with the note.</summary>
+    public bool IsPinned
+    {
+        get => Record.Pinned;
+        set
+        {
+            if (Record.Pinned == value)
+                return;
+
+            Record.Pinned = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PinMenuText));
+            onEdited(this);
+        }
+    }
+
+    /// <summary>Entry in the tab's right-click menu: "Pin note" or "Unpin note".</summary>
+    public string PinMenuText => Loc.T(IsPinned ? "Tabs.Unpin" : "Tabs.Pin");
+
     /// <summary>"today 14:30", "tomorrow 09:00" … for tooltips and the reminder menu.</summary>
     public string ReminderText => Reminder is { } r ? ReminderTime.Format(r, DateTime.Now) : string.Empty;
 
@@ -96,6 +115,7 @@ public sealed class NoteViewModel : ObservableObject
     public void RefreshTitle()
     {
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(PinMenuText));
         RefreshReminder();
     }
 

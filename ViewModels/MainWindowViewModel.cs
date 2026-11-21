@@ -21,7 +21,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(CanCloseCurrentTab))]
     [NotifyCanExecuteChangedFor(nameof(CloseCurrentTabCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TogglePinCurrentCommand))]
     private NoteViewModel? selectedNote;
 
     [ObservableProperty]
@@ -47,7 +49,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Stopwatch.CloseRequested += () => EditorFocusRequested?.Invoke();
         Reminder.CloseRequested += () => EditorFocusRequested?.Invoke();
 
-        foreach (var record in store.LoadAll().OrderBy(r => r.CreatedUtc))
+        foreach (var record in store.LoadAll().OrderByDescending(r => r.Pinned).ThenBy(r => r.CreatedUtc))
             Notes.Add(new NoteViewModel(record, OnNoteEdited));
 
         // The store reports from a background thread.
@@ -82,7 +84,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The bell in the header – always acts on the selected note.</summary>
     public ReminderViewModel Reminder { get; }
 
-    /// <summary>Each note is a tab, in the order they were created.</summary>
+    /// <summary>Each note is a tab: pinned ones first, otherwise in the order they were created.</summary>
     public ObservableCollection<NoteViewModel> Notes { get; } = new();
 
     public double RestoreWidth => Math.Clamp(settingsStore.Settings.WindowWidth, 520, 3000);
@@ -99,6 +101,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         : Loc.T("Footer.WithHotKey", hotKey.Display, Loc.T("Footer.Shortcuts"));
 
     public bool HasSelection => SelectedNote is not null;
+
+    /// <summary>Ctrl+W: there is a tab and it isn't pinned.</summary>
+    public bool CanCloseCurrentTab => SelectedNote is { IsPinned: false };
 
     public bool HasWarning => !string.IsNullOrWhiteSpace(Warning);
 
@@ -122,11 +127,50 @@ public sealed partial class MainWindowViewModel : ObservableObject
         EditorFocusRequested?.Invoke();
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelection))]
+    [RelayCommand(CanExecute = nameof(CanCloseCurrentTab))]
     private void CloseCurrentTab()
     {
         if (SelectedNote is not null)
             CloseTab(SelectedNote);
+    }
+
+    /// <summary>Ctrl+Shift+P: pin or unpin the open note.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void TogglePinCurrent()
+    {
+        if (SelectedNote is not null)
+            TogglePin(SelectedNote);
+    }
+
+    /// <summary>
+    /// Pins or unpins a note and moves its tab: a pinned note goes to the end of the pinned group,
+    /// an unpinned one back to where its creation date puts it among the others.
+    /// </summary>
+    public void TogglePin(NoteViewModel note)
+    {
+        var oldIndex = Notes.IndexOf(note);
+        if (oldIndex < 0)
+            return;
+
+        note.IsPinned = !note.IsPinned;
+
+        var others = Notes.Where(n => n != note).ToList();
+        var pinnedCount = others.Count(n => n.IsPinned);
+        var newIndex = note.IsPinned
+            ? pinnedCount
+            : pinnedCount + others.Count(n => !n.IsPinned && n.Record.CreatedUtc < note.Record.CreatedUtc);
+
+        if (newIndex != oldIndex)
+        {
+            var selected = SelectedNote;
+            Notes.Move(oldIndex, newIndex);
+
+            // The ListBox may drop its selection while the item moves – put it back.
+            SelectedNote = selected;
+        }
+
+        CloseCurrentTabCommand.NotifyCanExecuteChanged();
+        EditorFocusRequested?.Invoke();
     }
 
     /// <summary>
@@ -180,11 +224,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>Closes a specific tab (✕ button). At least one tab always remains.</summary>
+    /// <summary>Closes a specific tab (✕ button). At least one tab always remains; pinned tabs stay.</summary>
     public void CloseTab(NoteViewModel note)
     {
         var index = Notes.IndexOf(note);
-        if (index < 0)
+        if (index < 0 || note.IsPinned)
             return;
 
         Notes.Remove(note);

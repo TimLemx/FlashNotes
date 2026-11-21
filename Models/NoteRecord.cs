@@ -23,4 +23,10 @@ public sealed class NoteRecord
     /// FlashNotes wasn't running" and is delivered right after the next start.
     /// </summary>
     public DateTimeOffset? ReminderUtc { get; set; }
+
+    /// <summary>
+    /// Pinned tabs stay on the left and can't be closed until they are unpinned. Missing in older
+    /// files = <c>false</c>.
+    /// </summary>
+    public bool Pinned { get; set; }
 }

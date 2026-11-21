@@ -21,6 +21,7 @@
     <Window.KeyBindings>
         <KeyBinding Gesture="Ctrl+N" Command="{Binding NewNoteCommand}" />
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseCurrentTabCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+P" Command="{Binding TogglePinCurrentCommand}" />
         <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
     </Window.KeyBindings>
 
@@ -99,16 +100,32 @@
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:NoteViewModel">
-                                    <Border Classes="tabItem" ToolTip.Tip="{Binding Title}">
+                                    <Border Classes="tabItem" Classes.pinned="{Binding IsPinned}"
+                                            ToolTip.Tip="{Binding Title}">
+                                        <!-- Right-click on a tab: pin/unpin and close. -->
+                                        <Border.ContextMenu>
+                                            <ContextMenu Opened="OnTabMenuOpened" Closed="OnTabMenuClosed">
+                                                <MenuItem Header="{Binding PinMenuText}" Click="OnTogglePinClick"
+                                                          InputGesture="Ctrl+Shift+P" />
+                                                <MenuItem Header="{l:Tr Tabs.Close}" Click="OnCloseTabClick"
+                                                          InputGesture="Ctrl+W"
+                                                          IsEnabled="{Binding !IsPinned}" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
                                         <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <!-- Pin: this tab is pinned (no ✕ – unpin first). -->
+                                            <Path Classes="tabPin" Data="{StaticResource Icon.Pin}"
+                                                  IsVisible="{Binding IsPinned}"
+                                                  ToolTip.Tip="{l:Tr Tabs.Pinned}" />
                                             <!-- Small bell: this note has a reminder. -->
                                             <Path Classes="tabBell" Data="{StaticResource Icon.Bell}"
                                                   IsVisible="{Binding HasReminder}"
                                                   ToolTip.Tip="{Binding ReminderTip}" />
-                                            <TextBlock Text="{Binding Title}" FontSize="12.5"
-                                                       MaxWidth="150" TextTrimming="CharacterEllipsis"
+                                            <TextBlock Classes="tabTitle" Text="{Binding Title}" FontSize="12.5"
+                                                       TextTrimming="CharacterEllipsis"
                                                        VerticalAlignment="Center" />
                                             <Button Classes="tabClose" Content="✕" Click="OnCloseTabClick"
+                                                    IsVisible="{Binding !IsPinned}"
                                                     ToolTip.Tip="{l:Tr Tabs.Close}" />
                                         </StackPanel>
                                     </Border>

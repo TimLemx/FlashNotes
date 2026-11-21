@@ -15,6 +15,9 @@
 
   "Tabs.Close": "Close note",
   "Tabs.New": "New note (Ctrl+N)",
+  "Tabs.Pin": "Pin note",
+  "Tabs.Unpin": "Unpin note",
+  "Tabs.Pinned": "Pinned – unpin it via right-click before closing",
   "Note.Untitled": "New note",
   "Editor.Placeholder": "Just start writing – or type / for headings, lists, checklists …",
 

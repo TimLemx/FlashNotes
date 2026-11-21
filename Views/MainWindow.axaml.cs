@@ -105,12 +105,50 @@ public partial class MainWindow : Window
             HideToTray();
     }
 
-    /// <summary>Bell and clock menu; <c>false</c> = neither was open. Not short-circuited: closes both.</summary>
-    private bool CloseHeaderMenus() => StopwatchView.CloseMenu() | ReminderView.CloseMenu();
+    /// <summary>
+    /// Bell and clock menu and the tab's right-click menu; <c>false</c> = none was open.
+    /// Not short-circuited: closes all of them.
+    /// </summary>
+    private bool CloseHeaderMenus() => StopwatchView.CloseMenu() | ReminderView.CloseMenu() | CloseTabMenu();
+
+    /// <summary>The right-click menu of a tab, while it is open.</summary>
+    private ContextMenu? openTabMenu;
+
+    private bool CloseTabMenu()
+    {
+        if (openTabMenu is not { IsOpen: true } menu)
+            return false;
+
+        menu.Close();
+        return true;
+    }
+
+    private void OnTabMenuOpened(object? sender, RoutedEventArgs e) => openTabMenu = sender as ContextMenu;
+
+    /// <summary>After the menu: keep writing.</summary>
+    private void OnTabMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        openTabMenu = null;
+        FocusEditor(moveCaretToEnd: false);
+    }
+
+    private void OnTogglePinClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: NoteViewModel note })
+            viewModel.TogglePin(note);
+    }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainWindowViewModel.SelectedNote))
+        if (e.PropertyName != nameof(MainWindowViewModel.SelectedNote))
+            return;
+
+        // A short null is not worth detaching the editor for: moving a tab (pinning) or closing
+        // one briefly clears the ListBox selection before the next note is selected. Swapping to
+        // null and back would reset the caret of the note being written in.
+        if (viewModel.SelectedNote is null)
+            Dispatcher.UIThread.Post(SyncEditorDocument);
+        else
             SyncEditorDocument();
     }
 
