@@ -503,8 +503,10 @@ public static partial class MarkdownCommands
     }
 
     /// <summary>
-    /// Tab / Shift+Tab in a table: to the end of the next / previous cell, row by row (the
-    /// delimiter row is skipped). Tab in the last cell adds a new row. <c>false</c> = not in a table.
+    /// Tab / Shift+Tab in a table. Tab goes right within the row; in the last cell it adds a new
+    /// column to the whole table (Tab = right, Enter = down, which adds rows). Shift+Tab goes to
+    /// the previous cell, from the first cell of a row to the end of the row above (the delimiter
+    /// row is skipped). <c>false</c> = not in a table.
     /// </summary>
     public static bool TableTab(TextArea area, bool backwards)
     {
@@ -516,6 +518,15 @@ public static partial class MarkdownCommands
             return false;
 
         var (first, last) = TableBounds(map, line);
+        var onDelimiter = map[line.LineNumber - 1] == MdBlock.TableDelimiter;
+        area.ClearSelection();
+
+        if (!backwards && !onDelimiter)
+        {
+            TableTabRight(area, line, first, last);
+            return true;
+        }
+
         var cells = new List<(int Start, int End)>();
         for (var row = first; row is not null; row = row.NextLine)
         {
@@ -535,23 +546,83 @@ public static partial class MarkdownCommands
             current = cells.Count;
 
         // On the delimiter row the caret is already "before" the first body cell.
-        var onDelimiter = map[line.LineNumber - 1] == MdBlock.TableDelimiter;
-        var target = backwards ? current - 1 : onDelimiter ? current : current + 1;
-
-        area.ClearSelection();
+        var target = backwards ? current - 1 : current;
 
         // Shift+Tab in the very first cell: stay – but handled, Tab must not leave the editor.
-        if (target < 0)
-            return true;
-
-        if (target < cells.Count)
-        {
+        if (target >= 0 && target < cells.Count)
             area.Caret.Offset = cells[target].End;
-            return true;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Tab in a header or body row: the next cell of the row. A row shorter than the header gets
+    /// the missing cell; in the last column every line of the table gets a new one – one undo step.
+    /// </summary>
+    private static void TableTabRight(TextArea area, DocumentLine line, DocumentLine first, DocumentLine last)
+    {
+        var document = area.Document;
+        var caret = area.Caret.Offset;
+        var md = MarkdownSyntax.ParseLine(document, line);
+
+        // The cell the caret is in (or right before); after the closing "|" = the last one.
+        var column = md.Cells.FindIndex(c => line.Offset + c.End >= caret);
+        if (column < 0)
+            column = md.Cells.Count - 1;
+
+        if (column + 1 < md.Cells.Count)
+        {
+            area.Caret.Offset = line.Offset + md.Cells[column + 1].End;
+            return;
         }
 
-        InsertTableRow(area, last, ColumnCount(document, first));
-        return true;
+        var columns = ColumnCount(document, first);
+
+        using (document.RunUpdate())
+        {
+            if (column + 1 < columns)
+            {
+                AppendTableCells(document, line, md, 1, delimiter: false);
+            }
+            else
+            {
+                // Collect first, then insert: the lines' parse results change with every insert.
+                var rows = new List<(DocumentLine Line, MdLine Md, bool Delimiter)>();
+                for (var row = first; row is not null; row = row.NextLine)
+                {
+                    var block = MarkdownSyntax.GetBlockMap(document)[row.LineNumber - 1];
+                    rows.Add((row, MarkdownSyntax.ParseLine(document, row), block == MdBlock.TableDelimiter));
+                    if (row == last)
+                        break;
+                }
+
+                // Every line gets as many cells as needed for columns + 1 – short rows are filled up.
+                foreach (var (row, rowMd, delimiter) in rows)
+                {
+                    var missing = columns + 1 - rowMd.Cells.Count;
+                    if (missing > 0)
+                        AppendTableCells(document, row, rowMd, missing, delimiter);
+                }
+            }
+
+            var cells = MarkdownSyntax.ParseLine(document, line).Cells;
+            if (column + 1 < cells.Count)
+                area.Caret.Offset = line.Offset + cells[column + 1].End;
+        }
+    }
+
+    /// <summary>
+    /// Appends <paramref name="count"/> empty cells (<c>"  |"</c>, in the delimiter row <c>" --- |"</c>)
+    /// right after the row's closing <c>|</c> – or closes a row without one first.
+    /// </summary>
+    private static void AppendTableCells(TextDocument document, DocumentLine line, MdLine md, int count, bool delimiter)
+    {
+        var text = document.GetText(line);
+        var closed = md.Separators.Count > 0 && md.Separators[^1].HasPipe;
+        var at = closed ? line.Offset + text.LastIndexOf('|') + 1 : line.EndOffset;
+        var cell = delimiter ? " --- |" : "  |";
+
+        document.Insert(at, (closed ? string.Empty : " |") + string.Concat(Enumerable.Repeat(cell, count)));
     }
 
     /// <summary>

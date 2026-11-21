@@ -528,7 +528,7 @@ Rückgabe `false` heißt „nicht zuständig“ – dann greift das Standardverh
 | `ToggleHeading` / `SetBlock` | Ctrl+1–3/0 und Slash-Befehle: Blockmarker ersetzen. |
 | `InsertAtCaret` | Text einfügen (z. B. `⏱ 12:34` der Stoppuhr), mit Leerzeichen davor, falls nötig. |
 | `InsertTable` | `/tabelle`: Tabelle mit zwei Spalten (Titel in der aktiven Sprache, erster markiert) und einer leeren Zeile. |
-| `TableTab` | Tab/Shift+Tab in einer Tabelle: ans Ende der nächsten/vorigen Zelle (Trennzeile übersprungen); Tab in der letzten Zelle hängt eine Zeile an. |
+| `TableTab` | Tab: nächste Zelle der Zeile; in der letzten Spalte bekommt jede Zeile der Tabelle eine neue Zelle (Trennzeile ` --- `), zu kurze Zeilen werden aufgefüllt – ein Undo-Schritt. Shift+Tab: vorige Zelle, von der ersten ans Ende der Zeile darüber (Trennzeile übersprungen). Neue Zeilen entstehen nur per Enter. |
 | `TableEnter` | Enter in einer Tabelle: neue leere Zeile darunter (unter dem Kopf: unter der Trennzeile); Enter in leerer letzter Zeile beendet die Tabelle. |
 | `TableBackspace` / `TableDelete` | Backspace am Zellanfang / Entf am Zellende: Der Separator zwischen zwei Zellen ist für den Editor *ein* Element und würde komplett gelöscht – die Zeile wäre dann keine Tabellenzeile mehr. Stattdessen springt Backspace in die vorige Zelle (leere Zeile: Zeile entfernen), Entf tut nichts. |
 

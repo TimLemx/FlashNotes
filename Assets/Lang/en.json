@@ -71,7 +71,7 @@
   "Help.Quote": "Quote",
   "Help.CodeBlock": "Code block (up to the next ```)",
   "Help.Rule": "Divider",
-  "Help.Table": "Table – Tab / Shift+Tab jumps between cells, Enter adds a row, Enter on an empty last row ends the table",
+  "Help.Table": "Table – Tab goes to the next cell, in the last one it adds a column; Shift+Tab goes back; Enter adds a row, Enter on an empty last row ends the table",
   "Help.RightClick": "Right-click",
   "Help.Note.Blocks": "/ at the start of a line opens a menu with all blocks. Enter continues lists, Enter on an empty item ends them, Tab / Shift+Tab indents.",
   "Help.Note.Markers": "The characters stay visible while you type in a line and disappear as soon as you move on.",

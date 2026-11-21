@@ -68,7 +68,7 @@
   "Help.Quote": "Zitat",
   "Help.CodeBlock": "Code-Block (bis zum nächsten ```)",
   "Help.Rule": "Trennlinie",
-  "Help.Table": "Tabelle – Tab / Shift+Tab springt zwischen Zellen, Enter fügt eine Zeile an, Enter in einer leeren letzten Zeile beendet die Tabelle",
+  "Help.Table": "Tabelle – Tab springt zur nächsten Zelle, in der letzten fügt es eine Spalte an; Shift+Tab geht zurück; Enter fügt eine Zeile an, Enter in einer leeren letzten Zeile beendet die Tabelle",
   "Help.RightClick": "Rechtsklick",
   "Help.Note.Blocks": "/ am Zeilenanfang öffnet ein Menü mit allen Blöcken. Enter setzt Listen fort, Enter in einem leeren Punkt beendet sie, Tab / Shift+Tab rückt ein.",
   "Help.Note.Markers": "Die Zeichen bleiben sichtbar, solange du in der Zeile schreibst, und verschwinden, sobald du weitergehst.",
