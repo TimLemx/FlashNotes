@@ -20,6 +20,8 @@
 
   "Status.Saved": "Alle Änderungen gespeichert",
   "Status.Saving": "Speichert…",
+  "Counter.Note": "Wörter: {0:N0}  ·  Zeichen: {1:N0}",
+  "Counter.Selection": "Auswahl – Wörter: {0:N0}  ·  Zeichen: {1:N0}",
   "Footer.Shortcuts": "Neue Notiz: Ctrl+N  ·  Tab schließen: Ctrl+W  ·  Blöcke: /  ·  Ausblenden: Esc",
   "Footer.WithHotKey": "Einblenden: {0}  ·  {1}",
   "Warning.HotKey": "{0} Du erreichst FlashNotes weiterhin über das Tray-Symbol – oder legst in den Einstellungen (Zahnrad oben rechts) ein anderes Tastenkürzel fest.",

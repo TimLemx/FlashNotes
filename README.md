@@ -61,6 +61,7 @@ Einstellungen *Mit Windows starten* ein – dann startet es unsichtbar im Tray.
 | Fenster verschieben / maximieren | Kopfzeile ziehen / doppelklicken |
 | Einstellungen | Zahnrad oben rechts, `Ctrl+,` oder Tray-Menü |
 | Markdown-Hilfe | `?` oben rechts |
+| Wörter und Zeichen zählen | steht unten in der Statuszeile – ist Text markiert, nur für die Auswahl. Gezählt wird der sichtbare Text, ohne Markdown-Zeichen wie `**` oder `#`. |
 | Beenden | Tray-Menü → *Beenden* (das `✕` des Fensters blendet standardmäßig nur aus) |
 
 Ein Klick in eine andere App blendet FlashNotes bewusst **nicht** aus – so kannst du in Ruhe

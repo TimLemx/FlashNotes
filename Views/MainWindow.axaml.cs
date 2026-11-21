@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         Height = viewModel.RestoreHeight;
 
         markdown = new MarkdownEditorController(Editor, EditorHost);
+        markdown.CountChanged += viewModel.SetTextCount;
         Editor.TextChanged += (_, _) => UpdatePlaceholderVisibility();
         SyncEditorDocument();
 

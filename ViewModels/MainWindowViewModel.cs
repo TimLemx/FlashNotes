@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using FlashNotes.Models;
 using FlashNotes.Services;
 using FlashNotes.Services.Localization;
+using FlashNotes.Services.Markdown;
 
 namespace FlashNotes.ViewModels;
 
@@ -66,6 +67,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(FooterHint));
+            OnPropertyChanged(nameof(CounterText));
             foreach (var note in Notes)
                 note.RefreshTitle();
         };
@@ -95,6 +97,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public event Action? EditorFocusRequested;
 
     public string StatusText => Loc.T(IsSaving ? "Status.Saving" : "Status.Saved");
+
+    private TextCount textCount;
+    private bool countIsSelection;
+
+    /// <summary>"Words: 120 · Characters: 734" – of the selection while there is one.</summary>
+    public string CounterText => Loc.T(countIsSelection ? "Counter.Selection" : "Counter.Note", textCount.Words, textCount.Characters);
+
+    /// <summary>Reported by the editor shortly after the text or the selection changed.</summary>
+    public void SetTextCount(TextCount count, bool selection)
+    {
+        if (count == textCount && selection == countIsSelection)
+            return;
+
+        textCount = count;
+        countIsSelection = selection;
+        OnPropertyChanged(nameof(CounterText));
+    }
 
     public string FooterHint => hotKey is null
         ? Loc.T("Footer.Shortcuts")

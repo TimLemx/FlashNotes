@@ -23,6 +23,8 @@
 
   "Status.Saved": "All changes saved",
   "Status.Saving": "Saving…",
+  "Counter.Note": "Words: {0:N0}  ·  Characters: {1:N0}",
+  "Counter.Selection": "Selection – words: {0:N0}  ·  characters: {1:N0}",
   "Footer.Shortcuts": "New note: Ctrl+N  ·  Close tab: Ctrl+W  ·  Blocks: /  ·  Hide: Esc",
   "Footer.WithHotKey": "Show: {0}  ·  {1}",
   "Warning.HotKey": "{0} You can still reach FlashNotes via the tray icon – or set a different shortcut in the settings (gear icon, top right).",

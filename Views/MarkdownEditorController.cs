@@ -41,6 +41,12 @@ public sealed class MarkdownEditorController
     /// <summary>Offset of the "/" that opened the menu; -1 = menu closed.</summary>
     private int slashOffset = -1;
 
+    /// <summary>
+    /// Counting walks the whole note – not on every key press, but once typing (or dragging a
+    /// selection) pauses briefly.
+    /// </summary>
+    private readonly DispatcherTimer countTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+
     public MarkdownEditorController(TextEditor editor, Panel popupHost)
     {
         this.editor = editor;
@@ -74,6 +80,9 @@ public sealed class MarkdownEditorController
             };
         }
 
+        countTimer.Tick += (_, _) => PublishCount();
+        editor.TextArea.SelectionChanged += (_, _) => ScheduleCount();
+
         editor.TextArea.Caret.PositionChanged += (_, _) => OnCaretMoved();
         editor.TextChanged += (_, _) => OnTextChanged();
         editor.TextArea.TextEntered += OnTextEntered;
@@ -82,6 +91,38 @@ public sealed class MarkdownEditorController
     }
 
     public bool IsSlashMenuOpen => slashOffset >= 0;
+
+    /// <summary>
+    /// Words/characters of the note – or of the selection (<c>true</c>) while there is one.
+    /// Raised shortly after the text or the selection changed.
+    /// </summary>
+    public event Action<TextCount, bool>? CountChanged;
+
+    private void ScheduleCount()
+    {
+        countTimer.Stop();
+        countTimer.Start();
+    }
+
+    private void PublishCount()
+    {
+        countTimer.Stop();
+        if (editor.Document is not { } document)
+        {
+            CountChanged?.Invoke(default, false);
+            return;
+        }
+
+        var selection = editor.TextArea.Selection;
+        if (selection.IsEmpty)
+        {
+            CountChanged?.Invoke(TextStats.Count(document, 0, document.TextLength), false);
+            return;
+        }
+
+        var segment = selection.SurroundingSegment;
+        CountChanged?.Invoke(TextStats.Count(document, segment.Offset, segment.EndOffset), true);
+    }
 
     /// <summary>
     /// Esc: closes the topmost open element on the editor (menu or search bar).
@@ -119,6 +160,9 @@ public sealed class MarkdownEditorController
         revealFollowsCaret = true;
         lastFenceMap = editor.Document is { } doc ? MarkdownSyntax.GetFenceMap(doc) : Array.Empty<MdBlock>();
         OnCaretMoved();
+
+        // A different note: show its numbers right away instead of the old ones for a moment.
+        PublishCount();
     }
 
     public void CloseSlashMenu()
@@ -158,6 +202,8 @@ public sealed class MarkdownEditorController
     {
         if (editor.Document is not { } document)
             return;
+
+        ScheduleCount();
 
         // A new or deleted ``` changes the rendering of every line below it, but AvaloniaEdit
         // on its own only redraws the edited line.

@@ -165,9 +165,13 @@
             </Grid>
 
             <!-- Status line -->
-            <Grid Grid.Row="3" Margin="18,8,18,12" ColumnDefinitions="*,Auto">
+            <Grid Grid.Row="3" Margin="18,8,18,12" ColumnDefinitions="Auto,Auto,*">
                 <TextBlock Classes="caption" Text="{Binding StatusText}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding FooterHint}" VerticalAlignment="Center"
+                <!-- Word/character count: of the note, or of the selection while there is one. -->
+                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding CounterText}" VerticalAlignment="Center"
+                           Margin="16,0,0,0" />
+                <TextBlock Grid.Column="2" Classes="caption" Text="{Binding FooterHint}" VerticalAlignment="Center"
+                           HorizontalAlignment="Right"
                            TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
             </Grid>
         </Grid>

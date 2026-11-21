@@ -93,7 +93,8 @@ FlashNotes/
 │  │  ├─ MarkdownElementGenerator.cs  Marker ausblenden/ersetzen, Checkbox, Bullets, Nummern
 │  │  ├─ MarkdownBlockBackground.cs   Code-Block-Fläche, Zitatbalken, Trennlinie
 │  │  ├─ MarkdownCommands.cs      Editierbefehle (Enter, Tab, Ctrl+B, Slash-Befehle …)
-│  │  └─ MarkdownTheme.cs         Pinsel/Fonts aus den Design-Ressourcen
+│  │  ├─ MarkdownTheme.cs         Pinsel/Fonts aus den Design-Ressourcen
+│  │  └─ TextStats.cs             Wörter/Zeichen des sichtbaren Texts (Statuszeile)
 │  ├─ Reminders/
 │  │  ├─ ReminderService.cs       prüft alle 5 s, ob etwas fällig ist
 │  │  ├─ ToastNotifier.cs         Windows-Benachrichtigung bauen, Klicks auswerten
@@ -482,6 +483,11 @@ Verbindet alles mit dem `TextEditor`:
   `ShellLauncher.TryOpenUrl`;
 - **Slash-Menü:** `/` am Zeilenanfang öffnet `SlashMenu`, der Text zwischen `/` und Cursor
   filtert; das Menü schließt, sobald das `/` weg ist oder der Cursor die Zeile verlässt.
+- **Wort-/Zeichenzähler:** Nach Text- oder Auswahländerung zählt ein `DispatcherTimer` (200 ms
+  nach der letzten Änderung, nicht pro Tastendruck) über `TextStats.Count` und meldet per
+  `CountChanged` an `MainWindowViewModel.SetTextCount` (Statuszeile). Gezählt wird der sichtbare
+  Text (`MarkdownSyntax.ToPlainText`, Code-Block-Zeilen roh, ```` ``` ````-Zeilen gar nicht); ein
+  Wort ist eine Folge ohne Leerraum mit mindestens einem Buchstaben oder einer Ziffer.
 
 ### `MarkdownCommands`
 
