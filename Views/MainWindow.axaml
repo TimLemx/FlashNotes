@@ -112,11 +112,17 @@
                                                           IsEnabled="{Binding !IsPinned}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <!-- Pin: this tab is pinned (no ✕ – unpin first). -->
-                                            <Path Classes="tabPin" Data="{StaticResource Icon.Pin}"
-                                                  IsVisible="{Binding IsPinned}"
-                                                  ToolTip.Tip="{l:Tr Tabs.Pinned}" />
+                                        <Panel>
+                                        <!-- Hover layer, see Border.tabHover in App.axaml. -->
+                                        <Border Classes="tabHover" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,7,10,7">
+                                            <!-- Star: filled = pinned (no ✕ – unpin first), empty
+                                                 one appears on hover. A click toggles. -->
+                                            <Button Classes="tabStar" Classes.pinned="{Binding IsPinned}"
+                                                    Click="OnTogglePinClick"
+                                                    ToolTip.Tip="{Binding PinMenuText}">
+                                                <Path />
+                                            </Button>
                                             <!-- Small bell: this note has a reminder. -->
                                             <Path Classes="tabBell" Data="{StaticResource Icon.Bell}"
                                                   IsVisible="{Binding HasReminder}"
@@ -128,6 +134,7 @@
                                                     IsVisible="{Binding !IsPinned}"
                                                     ToolTip.Tip="{l:Tr Tabs.Close}" />
                                         </StackPanel>
+                                        </Panel>
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

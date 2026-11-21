@@ -133,8 +133,11 @@ public partial class MainWindow : Window
         FocusEditor(moveCaretToEnd: false);
     }
 
+    /// <summary>Star on the tab or entry in its right-click menu.</summary>
     private void OnTogglePinClick(object? sender, RoutedEventArgs e)
     {
+        e.Handled = true;
+
         if (sender is Control { DataContext: NoteViewModel note })
             viewModel.TogglePin(note);
     }

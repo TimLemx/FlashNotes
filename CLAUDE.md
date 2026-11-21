@@ -114,6 +114,11 @@ powershell -ExecutionPolicy Bypass -File tools\smoke-test.ps1   # E2E, sendet ec
   Neue Popups/Menüs in diese Kette (`MainWindow.OnPreviewKeyDown`, `CloseHeaderMenus`,
   `MarkdownEditorController.CloseTopPopup/CloseAllPopups`) einhängen.
 - Nach Schließen eines Menüs/Overlays geht der Fokus zurück in den Editor.
+- Keine `BrushTransition` von/zu `Transparent`: `Transparent` ist transparentes Weiß, der Übergang
+  blitzt hell auf (besonders im Dark-Design). Für weiche Übergänge eine Ebene in der Zielfarbe per
+  `Opacity` ein-/ausblenden (vgl. `Border.tabHover`).
+- Hover-Elemente, die nur beim Drüberfahren erscheinen, per `Opacity` verstecken statt `IsVisible`,
+  damit sich das Layout beim Hovern nicht verschiebt.
 - Jede Einstellung wirkt **sofort**, ohne Neustart und ohne „Übernehmen“-Button.
 - Tastenkürzel orientieren sich an Bear/Notion/Word; keine Kollision mit bestehenden Kürzeln
   (Liste in README).

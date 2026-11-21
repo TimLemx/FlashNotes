@@ -377,12 +377,18 @@ Weitere Tab-Regeln (`MainWindowViewModel`):
   Editor schieben würde. Solange ein Overlay
   offen ist, passiert nichts.
 - **Angeheftete Notizen** (`NoteRecord.Pinned`) stehen links: beim Laden zuerst sortiert, beim
-  Umschalten (`TogglePin`, Rechtsklick-Menü am Tab oder `Ctrl+Shift+P`) per `Notes.Move` ans
+  Umschalten (`TogglePin`: Stern auf dem Tab, Rechtsklick-Menü oder `Ctrl+Shift+P`) per `Notes.Move` ans
   Ende der angehefteten Gruppe bzw. zurück an ihren Platz nach Erstellungsdatum. Sie haben kein
   `✕`, `Ctrl+W` und `CloseTab` greifen nicht. Weil die ListBox beim Verschieben die Auswahl kurz
   auf `null` setzen kann, tauscht `MainWindow` das Editor-Dokument bei `null` erst auf dem
   nächsten Dispatcher-Tick – sonst sprünge der Cursor der gerade bearbeiteten Notiz an den Anfang.
-  Das Tab-Menü hängt in `CloseHeaderMenus` (Esc, Ausblenden).
+  Das Tab-Menü hängt in `CloseHeaderMenus` (Esc, Ausblenden). Der leere Stern nicht angehefteter
+  Tabs wird per `Opacity` statt `IsVisible` versteckt, damit der Tab beim Hovern nicht breiter
+  wird und die Nachbarn verschiebt.
+- **Tab-Optik ohne Farbübergänge:** Auswahl wechselt sofort; nur die Hover-Ebene
+  (`Border.tabHover`) blendet per Opacity. Eine `BrushTransition` von `Transparent` (transparentes
+  *Weiß*) zur Kartenfarbe läuft über einen helleren Zwischenton – jeder Wechsel per `Ctrl+Tab`
+  ließ die Tabs aufblitzen.
 - `LastNoteId` wird bei jedem Tab-Wechsel gespeichert, damit der nächste Start dort weitermacht.
 - Der Tab-Titel ist die erste Zeile mit Text ohne Markdown-Zeichen
   (`MarkdownSyntax.ToPlainText`), gekürzt auf 54 Zeichen.
@@ -524,13 +530,13 @@ Rückgabe `false` heißt „nicht zuständig“ – dann greift das Standardverh
 | `InsertTable` | `/tabelle`: Tabelle mit zwei Spalten (Titel in der aktiven Sprache, erster markiert) und einer leeren Zeile. |
 | `TableTab` | Tab/Shift+Tab in einer Tabelle: ans Ende der nächsten/vorigen Zelle (Trennzeile übersprungen); Tab in der letzten Zelle hängt eine Zeile an. |
 | `TableEnter` | Enter in einer Tabelle: neue leere Zeile darunter (unter dem Kopf: unter der Trennzeile); Enter in leerer letzter Zeile beendet die Tabelle. |
+| `TableBackspace` / `TableDelete` | Backspace am Zellanfang / Entf am Zellende: Der Separator zwischen zwei Zellen ist für den Editor *ein* Element und würde komplett gelöscht – die Zeile wäre dann keine Tabellenzeile mehr. Stattdessen springt Backspace in die vorige Zelle (leere Zeile: Zeile entfernen), Entf tut nichts. |
 
 ### Menüs
 
 `SlashMenu` und `FormatMenu` sind eigene Popups statt `CompletionWindow`/`ContextMenu`: Der
 Fokus bleibt im Editor (Auswahl bleibt sichtbar) und die Optik passt zum Rest. Einträge werden
 per `PointerPressed` ausgelöst, weil ein `Button` den Fokus nehmen und erst beim Loslassen
-| `TableBackspace` / `TableDelete` | Backspace am Zellanfang / Entf am Zellende: Der Separator zwischen zwei Zellen ist für den Editor *ein* Element und würde komplett gelöscht – die Zeile wäre dann keine Tabellenzeile mehr. Stattdessen springt Backspace in die vorige Zelle (leere Zeile: Zeile entfernen), Entf tut nichts. |
 feuern würde. Die Slash-Einträge haben Labels (`Slash.<Befehl>`) und Suchwörter
 (`Slash.<Befehl>.Keywords`) aus **allen** Sprachen – `/todo` und `/aufgabe` finden beide die
 Checkliste.
