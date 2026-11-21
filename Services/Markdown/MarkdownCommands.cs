@@ -585,6 +585,89 @@ public static partial class MarkdownCommands
         return true;
     }
 
+    /// <summary>
+    /// Backspace at the start of a table cell. The grid between two cells is one element for the
+    /// editor, so Backspace would delete the whole "| " – the row then stops being a table row
+    /// and the line slides into the one above. Instead: at the start of a cell go to the end of
+    /// the previous one; at the start of an empty body row remove the whole row.
+    /// <c>false</c> = not at a cell start, normal Backspace inside the cell text.
+    /// </summary>
+    public static bool TableBackspace(TextArea area)
+    {
+        if (!area.Selection.IsEmpty)
+            return false;
+
+        var document = area.Document;
+        var caret = area.Caret.Offset;
+        var line = document.GetLineByOffset(caret);
+        var map = MarkdownSyntax.GetBlockMap(document);
+        var block = map[line.LineNumber - 1];
+
+        // The delimiter row is plain text on the caret line – edited like any text.
+        if (block is not (MdBlock.TableHeader or MdBlock.TableRow))
+            return false;
+
+        var md = MarkdownSyntax.ParseLine(document, line);
+        var column = caret - line.Offset;
+
+        // Which separator ends exactly at the caret: 0 = start of the first cell (or the line).
+        var separator = column == 0 ? 0 : md.Separators.FindIndex(s => s.HasPipe && s.Length > 0 && s.Start + s.Length == column);
+        if (separator < 0)
+            return false;
+
+        if (separator > 0 && separator - 1 < md.Cells.Count)
+        {
+            area.Caret.Offset = line.Offset + md.Cells[separator - 1].End;
+            return true;
+        }
+
+        // First cell: the end of the previous row's last cell (skipping the delimiter row).
+        var previous = line.PreviousLine;
+        if (previous is not null && map[previous.LineNumber - 1] == MdBlock.TableDelimiter)
+            previous = previous.PreviousLine;
+
+        var target = previous is not null && MarkdownSyntax.IsTable(map[previous.LineNumber - 1])
+                     && MarkdownSyntax.ParseLine(document, previous).Cells is { Count: > 0 } cells
+            ? previous.Offset + cells[^1].End
+            : -1;
+
+        if (block == MdBlock.TableRow && md.Cells.TrueForAll(c => c.Start == c.End) && line.PreviousLine is { } above)
+        {
+            // An empty row: Backspace removes it, like it would remove an empty line.
+            document.Remove(above.EndOffset, line.EndOffset - above.EndOffset);
+            area.Caret.Offset = target >= 0 ? target : above.EndOffset;
+            return true;
+        }
+
+        if (target >= 0)
+            area.Caret.Offset = target;
+
+        // Even without a target: never merge a table row into the line above.
+        return true;
+    }
+
+    /// <summary>
+    /// Delete at the end of a table cell: does nothing instead of deleting the grid to the next
+    /// cell (or joining the next row onto this one). <c>false</c> = inside the cell text.
+    /// </summary>
+    public static bool TableDelete(TextArea area)
+    {
+        if (!area.Selection.IsEmpty)
+            return false;
+
+        var document = area.Document;
+        var caret = area.Caret.Offset;
+        var line = document.GetLineByOffset(caret);
+        var map = MarkdownSyntax.GetBlockMap(document);
+        if (map[line.LineNumber - 1] is not (MdBlock.TableHeader or MdBlock.TableRow))
+            return false;
+
+        var column = caret - line.Offset;
+        var md = MarkdownSyntax.ParseLine(document, line);
+
+        return column == line.Length || md.Separators.Exists(s => s.HasPipe && s.Length > 0 && s.Start == column);
+    }
+
     /// <summary>Inserts an empty row below <paramref name="after"/> and puts the caret into its first cell.</summary>
     private static void InsertTableRow(TextArea area, DocumentLine after, int columns)
     {

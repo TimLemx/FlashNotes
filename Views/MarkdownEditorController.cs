@@ -255,6 +255,8 @@ public sealed class MarkdownEditorController
         {
             (Key.Enter, KeyModifiers.None) => MarkdownCommands.TableEnter(area) || MarkdownCommands.ContinueBlock(area),
             (Key.Enter, ctrl) => Run(() => MarkdownCommands.ToggleTask(area)),
+            (Key.Back, KeyModifiers.None) => MarkdownCommands.TableBackspace(area),
+            (Key.Delete, KeyModifiers.None) => MarkdownCommands.TableDelete(area),
             (Key.Tab, KeyModifiers.None) => MarkdownCommands.TableTab(area, backwards: false) || MarkdownCommands.Indent(area, outdent: false),
             (Key.Tab, KeyModifiers.Shift) => MarkdownCommands.TableTab(area, backwards: true) || MarkdownCommands.Indent(area, outdent: true),
             (Key.B, ctrl) => Run(() => MarkdownCommands.ToggleWrap(area, "**")),

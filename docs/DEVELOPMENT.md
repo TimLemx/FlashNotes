@@ -530,6 +530,7 @@ Rückgabe `false` heißt „nicht zuständig“ – dann greift das Standardverh
 `SlashMenu` und `FormatMenu` sind eigene Popups statt `CompletionWindow`/`ContextMenu`: Der
 Fokus bleibt im Editor (Auswahl bleibt sichtbar) und die Optik passt zum Rest. Einträge werden
 per `PointerPressed` ausgelöst, weil ein `Button` den Fokus nehmen und erst beim Loslassen
+| `TableBackspace` / `TableDelete` | Backspace am Zellanfang / Entf am Zellende: Der Separator zwischen zwei Zellen ist für den Editor *ein* Element und würde komplett gelöscht – die Zeile wäre dann keine Tabellenzeile mehr. Stattdessen springt Backspace in die vorige Zelle (leere Zeile: Zeile entfernen), Entf tut nichts. |
 feuern würde. Die Slash-Einträge haben Labels (`Slash.<Befehl>`) und Suchwörter
 (`Slash.<Befehl>.Keywords`) aus **allen** Sprachen – `/todo` und `/aufgabe` finden beide die
 Checkliste.

@@ -98,7 +98,8 @@ Dazu wie in Bear/Notion:
 - **Tab / Shift+Tab** rückt Listenpunkte ein und aus.
 - **In Tabellen** springt Tab / Shift+Tab zur nächsten / vorigen Zelle, Tab in der letzten Zelle
   legt eine neue Zeile an. Enter fügt eine leere Zeile darunter ein, Enter in einer leeren letzten
-  Zeile beendet die Tabelle. Jede Tabellenzeile muss mit `|` beginnen; gespeichert wird normales
+  Zeile beendet die Tabelle. Backspace am Zellanfang springt in die vorige Zelle, in einer leeren
+  Zeile entfernt es die Zeile. Jede Tabellenzeile muss mit `|` beginnen; gespeichert wird normales
   Markdown, wie es auch GitHub versteht.
 - **`Ctrl+B` & Co. ohne Auswahl** formatieren das Wort unter dem Cursor; nochmal drücken entfernt es.
 - **Rechtsklick** öffnet ein Formatmenü mit Textmarker-Farben und Zwischenablage.
