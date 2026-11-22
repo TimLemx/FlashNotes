@@ -48,6 +48,9 @@ public partial class MainWindow : Window
         viewModel.EditorFocusRequested += () => FocusEditor(moveCaretToEnd: false);
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
+        // After moving a tab: keep writing.
+        new TabDragController(TabStrip, viewModel).Dropped += () => FocusEditor(moveCaretToEnd: false);
+
         // Intercept in the tunnel pass (runs before the bubble phase, before the key press even
         // reaches the focused control): otherwise AvaloniaEdit's TextArea swallows Escape
         // internally, so it never bubbles up to the window's OnKeyDown.

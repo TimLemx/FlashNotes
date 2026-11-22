@@ -114,6 +114,7 @@ FlashNotes/
 │
 ├─ Views/
 │  ├─ MainWindow.axaml(.cs)       Kopfzeile, Tab-Leiste, Editor, Overlays; Ein-/Ausblenden
+│  ├─ TabDragController.cs        Tabs per Ziehen umsortieren
 │  ├─ MarkdownEditorController.cs verdrahtet Markdown-Rendering + Tastatur/Maus am Editor
 │  ├─ SlashMenu.cs                Blockmenü bei "/"
 │  ├─ FormatMenu.axaml(.cs)       Rechtsklick-Formatmenü
@@ -264,7 +265,7 @@ ruft `SettingsStore.Save()`. Fehlt die Datei, wird sie mit Standardwerten angele
 kaputt, startet die App mit Standardwerten. Schreibfehler werden geschluckt (Einstellungen sind
 Komfort, keine Daten).
 
-Neben den sichtbaren Optionen stehen dort: `windowWidth/Height`, `lastNoteId` und der Zustand
+Neben den sichtbaren Optionen stehen dort: `windowWidth/Height`, `lastNoteId`, `tabOrder` und der Zustand
 der Stoppuhr (`stopwatchStartedUtc`, `stopwatchElapsedMs`). **Autostart steht bewusst nicht
 darin** (siehe [Autostart](#einstellungen-und-autostart)).
 
@@ -377,8 +378,8 @@ Weitere Tab-Regeln (`MainWindowViewModel`):
   Editor schieben würde. Solange ein Overlay
   offen ist, passiert nichts.
 - **Angeheftete Notizen** (`NoteRecord.Pinned`) stehen links: beim Laden zuerst sortiert, beim
-  Umschalten (`TogglePin`: Stern auf dem Tab, Rechtsklick-Menü oder `Ctrl+Shift+P`) per `Notes.Move` ans
-  Ende der angehefteten Gruppe bzw. zurück an ihren Platz nach Erstellungsdatum. Sie haben kein
+  Umschalten (`TogglePin`: Stern auf dem Tab, Rechtsklick-Menü oder `Ctrl+Shift+P`) per `Notes.Move` an
+  die Grenze beider Gruppen: ans Ende der angehefteten bzw. an den Anfang der übrigen. Sie haben kein
   `✕`, `Ctrl+W` und `CloseTab` greifen nicht. Weil die ListBox beim Verschieben die Auswahl kurz
   auf `null` setzen kann, tauscht `MainWindow` das Editor-Dokument bei `null` erst auf dem
   nächsten Dispatcher-Tick – sonst sprünge der Cursor der gerade bearbeiteten Notiz an den Anfang.
@@ -391,6 +392,18 @@ Weitere Tab-Regeln (`MainWindowViewModel`):
   ließ die Tabs aufblitzen. Inaktive Tabs tragen dauerhaft den halbtransparenten Hover-Ton
   (`FlashHover`) als eigene Karte – sonst wirkte der für den Stern freigehaltene Platz wie eine
   Lücke zwischen den Tabs. Beim Hovern liegt derselbe Ton ein zweites Mal darüber.
+- **Umsortieren per Drag & Drop** (`Views/TabDragController.cs`): Nach 5 px Bewegung wird aus dem
+  Klick ein Ziehen; der Tab wandert live mit (`MainWindowViewModel.MoveNote`, nur innerhalb seiner
+  Gruppe – angeheftete bleiben vorn), beim Loslassen speichert `SaveTabOrder` die Reihenfolge
+  einmal als `TabOrder` (Liste von Ids) in `settings.json`. Bewusst dort statt als Feld in jeder
+  Notizdatei: ein Ziehen schreibt eine Datei statt aller Notizen. Beim Laden: angeheftete zuerst,
+  dann nach `TabOrder`, nicht gelistete Notizen (alte Einstellungen, neue Notizen) nach
+  Erstellungsdatum dahinter. Eigene Pointer-Events statt Avalonias `DragDrop` – das startet unter
+  Windows eine OLE-Drag-Schleife (fremder Cursor, andere Apps als Ziel). Der Zielplatz wird aus den
+  Breiten der übrigen Tabs berechnet, nicht aus „welcher Tab liegt unter dem Cursor“ – sonst
+  pendelt ein schmaler Tab über einem breiten hin und her. Gedrückt auf Stern/✕ startet kein
+  Ziehen; der Pointer wird auf der ListBox gefangen, weil `Notes.Move` den Tab-Container neu
+  erzeugen kann.
 - `LastNoteId` wird bei jedem Tab-Wechsel gespeichert, damit der nächste Start dort weitermacht.
 - Der Tab-Titel ist die erste Zeile mit Text ohne Markdown-Zeichen
   (`MarkdownSyntax.ToPlainText`), gekürzt auf 54 Zeichen.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace FlashNotes.Models;
 
@@ -37,6 +38,14 @@ public sealed class AppSettings
 
     /// <summary>Last edited note, so the hotkey picks up where you left off.</summary>
     public string? LastNoteId { get; set; }
+
+    /// <summary>
+    /// Tab order as note ids (set by dragging tabs). Notes missing here – e.g. older files or
+    /// notes created since – follow after the listed ones in creation order; ids of notes that
+    /// no longer exist are ignored. Pinned tabs always come first regardless.
+    /// Stored here rather than in every note file so a drag rewrites one file, not all notes.
+    /// </summary>
+    public List<string> TabOrder { get; set; } = [];
 
     /// <summary>Stopwatch: start of the current run, <c>null</c> = paused/stopped. A start time
     /// instead of a counter, so the stopwatch keeps running across hiding, restarts and sleep.</summary>

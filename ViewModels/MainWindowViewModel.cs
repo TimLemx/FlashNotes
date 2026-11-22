@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia.Threading;
@@ -50,7 +51,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Stopwatch.CloseRequested += () => EditorFocusRequested?.Invoke();
         Reminder.CloseRequested += () => EditorFocusRequested?.Invoke();
 
-        foreach (var record in store.LoadAll().OrderByDescending(r => r.Pinned).ThenBy(r => r.CreatedUtc))
+        // Order as last dragged; notes not in the saved order (older settings, new notes) follow
+        // in creation order. TryAdd: a hand-edited list with a duplicate id must not crash the start.
+        var rank = new Dictionary<string, int>();
+        var savedOrder = settingsStore.Settings.TabOrder ?? [];
+        for (var i = 0; i < savedOrder.Count; i++)
+            rank.TryAdd(savedOrder[i], i);
+
+        foreach (var record in store.LoadAll()
+                     .OrderByDescending(r => r.Pinned)
+                     .ThenBy(r => rank.GetValueOrDefault(r.Id, int.MaxValue))
+                     .ThenBy(r => r.CreatedUtc))
             Notes.Add(new NoteViewModel(record, OnNoteEdited));
 
         // The store reports from a background thread.
@@ -86,7 +97,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The bell in the header – always acts on the selected note.</summary>
     public ReminderViewModel Reminder { get; }
 
-    /// <summary>Each note is a tab: pinned ones first, otherwise in the order they were created.</summary>
+    /// <summary>Each note is a tab: pinned ones first, otherwise in the order the user dragged them into
+    /// (see <see cref="MoveNote"/>), new notes at the end.</summary>
     public ObservableCollection<NoteViewModel> Notes { get; } = new();
 
     public double RestoreWidth => Math.Clamp(settingsStore.Settings.WindowWidth, 520, 3000);
@@ -162,8 +174,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Pins or unpins a note and moves its tab: a pinned note goes to the end of the pinned group,
-    /// an unpinned one back to where its creation date puts it among the others.
+    /// Pins or unpins a note and moves its tab to the border between both groups: a pinned note
+    /// goes to the end of the pinned tabs, an unpinned one to the start of the others – so it
+    /// moves as little as possible. (Formerly back to its creation date, which means nothing
+    /// anymore now that tabs can be dragged.)
     /// </summary>
     public void TogglePin(NoteViewModel note)
     {
@@ -173,23 +187,54 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         note.IsPinned = !note.IsPinned;
 
-        var others = Notes.Where(n => n != note).ToList();
-        var pinnedCount = others.Count(n => n.IsPinned);
-        var newIndex = note.IsPinned
-            ? pinnedCount
-            : pinnedCount + others.Count(n => !n.IsPinned && n.Record.CreatedUtc < note.Record.CreatedUtc);
-
-        if (newIndex != oldIndex)
-        {
-            var selected = SelectedNote;
-            Notes.Move(oldIndex, newIndex);
-
-            // The ListBox may drop its selection while the item moves – put it back.
-            SelectedNote = selected;
-        }
+        var newIndex = Notes.Count(n => n != note && n.IsPinned);
+        MoveTab(oldIndex, newIndex);
+        SaveTabOrder();
 
         CloseCurrentTabCommand.NotifyCanExecuteChanged();
         EditorFocusRequested?.Invoke();
+    }
+
+    /// <summary>
+    /// Dragging a tab: moves it to <paramref name="index"/>, but only within its group – pinned
+    /// tabs stay in front of the others. Doesn't save; <see cref="SaveTabOrder"/> follows on drop,
+    /// so a drag across many tabs writes settings.json once.
+    /// </summary>
+    public void MoveNote(NoteViewModel note, int index)
+    {
+        var oldIndex = Notes.IndexOf(note);
+        if (oldIndex < 0)
+            return;
+
+        var pinnedCount = Notes.Count(n => n.IsPinned);
+        var newIndex = note.IsPinned
+            ? Math.Clamp(index, 0, pinnedCount - 1)
+            : Math.Clamp(index, pinnedCount, Notes.Count - 1);
+
+        MoveTab(oldIndex, newIndex);
+    }
+
+    /// <summary>Remembers the current tab order for the next start.</summary>
+    public void SaveTabOrder()
+    {
+        var order = Notes.Select(n => n.Id).ToList();
+        if (order.SequenceEqual(settingsStore.Settings.TabOrder ?? []))
+            return;
+
+        settingsStore.Settings.TabOrder = order;
+        settingsStore.Save();
+    }
+
+    private void MoveTab(int oldIndex, int newIndex)
+    {
+        if (newIndex == oldIndex)
+            return;
+
+        var selected = SelectedNote;
+        Notes.Move(oldIndex, newIndex);
+
+        // The ListBox may drop its selection while the item moves – put it back.
+        SelectedNote = selected;
     }
 
     /// <summary>

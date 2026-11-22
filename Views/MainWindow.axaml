@@ -88,7 +88,8 @@
 
                 <Grid Grid.Row="0" Margin="0,0,0,10" ColumnDefinitions="*,Auto">
                     <Border Grid.Column="0" Classes="tabTrack">
-                        <ListBox Classes="tabStrip"
+                        <!-- Tabs can be dragged into a different order, see TabDragController. -->
+                        <ListBox x:Name="TabStrip" Classes="tabStrip"
                                  ItemsSource="{Binding Notes}"
                                  SelectedItem="{Binding SelectedNote}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"

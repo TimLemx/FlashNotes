@@ -56,6 +56,7 @@ Einstellungen *Mit Windows starten* ein – dann startet es unsichtbar im Tray.
 | Neue Notiz (neuer Tab) | `Ctrl+N` oder `＋` neben der Tab-Leiste |
 | Zur nächsten Notiz wechseln | `Ctrl+Tab` – ein Tab nach rechts, nach dem letzten wieder zum ersten |
 | Notiz anheften / lösen | Stern auf dem Tab (erscheint beim Drüberfahren), `Ctrl+Shift+P` oder Rechtsklick auf den Tab. Angeheftete Notizen stehen immer links, tragen einen gefüllten Stern und lassen sich erst nach dem Lösen schließen. |
+| Tabs umsortieren | Tab mit der Maus an eine andere Stelle ziehen. Angeheftete Tabs bleiben vor den übrigen; die Reihenfolge bleibt über Neustarts erhalten. |
 | Notiz schließen | `Ctrl+W` oder `✕` auf dem Tab (die Notiz wandert in den Papierkorb-Ordner, siehe unten) |
 | Ausblenden | `Esc`, Minimieren-Button oder Klick auf das Tray-Symbol |
 | Fenster verschieben / maximieren | Kopfzeile ziehen / doppelklicken |
@@ -153,7 +154,7 @@ Alles liegt lokal unter `%LOCALAPPDATA%\FlashNotes` – es wird nichts ins Inter
 ```
 notes\<id>.json     eine Datei pro Notiz
 trash\              geschlossene Notizen (werden nie endgültig gelöscht)
-settings.json       Einstellungen, Fenstergröße, Stoppuhr
+settings.json       Einstellungen, Fenstergröße, Tab-Reihenfolge, Stoppuhr
 ```
 
 Eine Notiz ist schlichtes JSON mit dem Markdown-Text darin. Selbst wenn die App einmal nicht
