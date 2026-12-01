@@ -165,7 +165,7 @@ Zeitstempel-Präfix im Dateinamen dabei entfernen).
 `settings.json` darf auch von Hand bearbeitet werden (Button *settings.json öffnen* in den
 Einstellungen); Änderungen greifen beim nächsten Start.
 
-## Neue Sprache beisteuern
+## Weitere Sprache hinzufügen
 
 `Assets/Lang/en.json` kopieren, als `<code>.json` speichern (z. B. `fr.json`), `"_language"` auf
 den Namen der Sprache setzen (`"Français"`) und die Texte übersetzen. Nach dem nächsten Build
@@ -183,3 +183,12 @@ Details in der [Entwicklerdokumentation](docs/DEVELOPMENT.md#lokalisierung).
 
 C# / .NET 9 · [Avalonia UI 11](https://avaloniaui.net/) · [AvaloniaEdit](https://github.com/AvaloniaUI/AvaloniaEdit)
 (`OneWare.AvaloniaEdit`) · CommunityToolkit.Mvvm · Microsoft.Toolkit.Uwp.Notifications
+
+## Lizenz
+
+© 2026 TimLemx. Alle Rechte vorbehalten.
+
+Der Quellcode ist zur Ansicht öffentlich (z. B. als Arbeitsprobe). Er steht unter keiner
+Open-Source-Lizenz: Kopieren, Weiterverbreiten, Verändern oder Weiterverwenden – ganz oder in
+Teilen – ist ohne ausdrückliche schriftliche Genehmigung nicht gestattet. Beiträge (Pull Requests,
+Issues) werden nicht angenommen.
